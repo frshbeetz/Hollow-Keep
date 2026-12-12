@@ -1,5 +1,7 @@
 # Hollow Keep Native v0.2.2 — Physical Controller
 
+##“Carve a dungeon out of silicon, and people it with monsters.”
+
 Experimental firmware for Elecrow CrowPanel 4.2-inch ESP32-S3 V1.2. Based on Native v0.2.1 and the successful physical controller Lab 005a.
 
 ## Install
