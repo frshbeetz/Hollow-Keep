@@ -1,0 +1,26 @@
+=== game ===
+Campaign rules, UI interaction, obsolete-save rejection, checksum and party recruitment passed. Save bytes: 14026
+=== refresh ===
+Refresh policy, four-way grid navigation, disabled-cell skipping, selection windows, journal and town controls passed.
+=== menu ===
+Title routes, journal, nested town menus, independent saves, draft storage, confirmed selective reset passed
+=== controls ===
+Storage confirmation and basic controller routes passed
+=== workshop ===
+Workshop generation, edits, validation, test walk and save passed
+=== ui ===
+Company context, Codex paging and encounter panel navigation passed
+=== endless ===
+1000 deterministic generated floors, reachable encounters/fixtures, elevators and save codec passed
+=== items ===
+Independent copy identity, charge, identification, pawn buyback, equip/unequip, curse purification, menu rows and save checks passed
+=== draftbook ===
+Two-floor workshop, tile brush, flash reload, sandbox ascent and descent passed
+=== rules ===
+Prayer, Ward, Protection, Restore, formation, treasure XP, humanoid restriction, boss resistance and endless XP curve passed
+=== playtest020 ===
+0.2.0 bare equipment, momentary plates and item persistence, vending, gambling, mana and spell labels, Codex descriptions and draft brushes passed
+=== regressions021 ===
+Equipped rows, persisted lever state, plate-gate save, surface/temple checkpoints, victorious import and confirmed replacement passed
+=== physical ===
+Physical controller mapping (65536 masks), debounce, held/chord suppression, wraparound, register configuration, optional detection, busy queue without Bluetooth, no busy dungeon actions, fault recovery and queue isolation passed.

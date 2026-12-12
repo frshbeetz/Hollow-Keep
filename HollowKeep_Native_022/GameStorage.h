@@ -1,0 +1,30 @@
+#pragma once
+#include "Storage.h"
+#include "Game.h"
+namespace hk {
+// Versioned combined envelope. The underlying exploration record remains unchanged.
+constexpr size_t LegacyWords=4*(15+4)+7+3*ItemCount+EncounterCount+ChestCount+18+FeatureCount;
+constexpr size_t GameWords=LegacyWords+4*7+2*ItemCount+FeatureCount+6+H*W+CopyLimit+20+32+6+4*FeatureCount;
+constexpr size_t LegacyTotal=SaveSize+12+LegacyWords*4;
+constexpr size_t TotalSave=SaveSize+12+GameWords*4;
+inline void encodeGame(const Engine& e,const Game& game,uint32_t seq,uint8_t* bytes){
+ encode(e.s,seq,bytes);uint8_t* p=bytes+SaveSize;put32(p,0x33474b48);put32(p,GameWords);put32(p,0);auto& g=game.g;
+ for(auto& m:g.party){for(uint32_t v:{m.role,m.hp,m.maxhp,m.mp,m.maxmp,m.level,m.xp,m.weapon,m.armor,m.known[0],m.known[1],m.poison,m.paralyzed,m.ward,m.bless})put32(p,v);memcpy(p,m.name,16);p+=16;}
+ for(uint32_t v:{g.gold,g.treasure,g.rng,g.won,g.town,g.stepsToFight,0u})put32(p,v);
+ for(auto a:{g.inventory,g.pawn,g.found})for(int i=0;i<ItemCount;i++)put32(p,a[i]);
+ for(auto v:g.defeated)put32(p,v);for(auto v:g.chest)put32(p,v);for(auto v:g.monsters)put32(p,v);for(auto v:g.used)put32(p,v);
+ for(auto& m:g.party)for(auto v:{m.ring[0],m.ring[1],m.neck,m.haste,m.veil,m.mirror,m.shield})put32(p,v);for(auto a:{g.unknown,g.charges})for(int i=0;i<ItemCount;i++)put32(p,a[i]);for(auto v:g.lore)put32(p,v);for(uint32_t v:{g.draft.seed,g.draft.depth,uint32_t(g.draft.entranceX),uint32_t(g.draft.entranceY),uint32_t(g.draft.exitX),uint32_t(g.draft.exitY)})put32(p,v);for(int y=0;y<H;y++)for(int x=0;x<W;x++)put32(p,uint8_t(g.draft.cells[y][x]));
+ for(auto& c:g.copies)put32(p,uint32_t(c.type)|(uint32_t(c.where)<<8)|(uint32_t(c.known)<<16)|(uint32_t(c.charge)<<24));for(auto& m:g.party){for(auto v:m.copies)put32(p,v);for(auto v:{m.blind,m.curse,m.prayer,m.protection,m.ice,m.acid,m.water,m.healing})put32(p,v);}
+ for(auto v:g.plateWeights)put32(p,v);for(auto v:g.plateCopies)put32(p,v);for(auto& a:g.vendor)for(auto v:a)put32(p,v);p=bytes+SaveSize+8;put32(p,crc32(bytes+SaveSize+12,GameWords*4)^crc32(bytes,SaveSize));
+}
+inline bool decodeGame(const uint8_t* bytes,size_t n,State& s,GameData& g,uint32_t& seq,bool procedural=false){
+ if(n!=TotalSave)return false;if(!decode(bytes,SaveSize,s,seq,procedural))return false;if(n==SaveSize){g.town=0;return true;}const uint8_t* p=bytes+SaveSize;if(get32(p)!=0x33474b48||get32(p)!=(n==LegacyTotal?LegacyWords:GameWords)||get32(p)!=(crc32(bytes+SaveSize+12,n-SaveSize-12)^crc32(bytes,SaveSize)))return false;
+ for(auto& m:g.party){for(auto v:{&m.role,&m.hp,&m.maxhp,&m.mp,&m.maxmp,&m.level,&m.xp,&m.weapon,&m.armor,&m.known[0],&m.known[1],&m.poison,&m.paralyzed,&m.ward,&m.bless})*v=get32(p);memcpy(m.name,p,16);p+=16;if(m.role>3||m.level<1||m.level>20||m.hp>m.maxhp||m.maxhp>1000||m.mp>m.maxmp||m.maxmp>1000||(m.weapon!=NoGear&&(m.weapon>=ItemCount||items[m.weapon].kind!=1))||(m.armor!=NoGear&&(m.armor>=ItemCount||items[m.armor].kind!=2))||!memchr(m.name,0,16))return false;}
+ for(auto v:{&g.gold,&g.treasure,&g.rng,&g.won,&g.town,&g.stepsToFight})*v=get32(p);get32(p);if(!g.rng||g.town>1||g.won>1)return false;
+ for(auto a:{g.inventory,g.pawn,g.found})for(int i=0;i<ItemCount;i++){a[i]=get32(p);if(a[i]>999)return false;}
+ for(auto& v:g.defeated){v=get32(p);if(v>1)return false;}for(auto& v:g.chest){v=get32(p);if(v>15)return false;}for(auto& v:g.monsters){v=get32(p);if(v>1)return false;}for(auto& v:g.used){v=get32(p);if(v>1)return false;}if(n==LegacyTotal)return p==bytes+n;for(auto& m:g.party){for(auto v:{&m.ring[0],&m.ring[1],&m.neck,&m.haste,&m.veil,&m.mirror,&m.shield})*v=get32(p);for(int i=0;i<2;i++)if(m.ring[i]&&(m.ring[i]>ItemCount||items[m.ring[i]-1].kind!=6))return false;if(m.neck&&(m.neck>ItemCount||items[m.neck-1].kind!=7))return false;if(m.haste>24||m.veil>24||m.mirror>24||m.shield>24)return false;}for(int i=0;i<ItemCount;i++){g.unknown[i]=get32(p);if(g.unknown[i]>1)return false;}for(int i=0;i<ItemCount;i++){g.charges[i]=get32(p);if(g.charges[i]>20)return false;}for(auto& v:g.lore){v=get32(p);if(v>1)return false;}g.draft.seed=get32(p);g.draft.depth=get32(p);g.draft.entranceX=get32(p);g.draft.entranceY=get32(p);g.draft.exitX=get32(p);g.draft.exitY=get32(p);if(!g.draft.interior(g.draft.entranceX,g.draft.entranceY)||!g.draft.interior(g.draft.exitX,g.draft.exitY))return false;for(int y=0;y<H;y++){for(int x=0;x<W;x++){uint32_t v=get32(p);if(v>127||!strchr(".#+?rVS",char(v))||!v||(!g.draft.interior(x,y)&&v!='#'))return false;g.draft.cells[y][x]=char(v);}g.draft.cells[y][W]=0;}
+ uint32_t inv[ItemCount]={},pawn[ItemCount]={};bool equipped[CopyLimit]={};for(auto& c:g.copies){uint32_t v=get32(p);c.type=v&255;c.where=(v>>8)&255;c.known=(v>>16)&255;c.charge=v>>24;if(!c.where)continue;if(c.type>=ItemCount||c.where>3||c.known>1||c.charge>20)return false;if(c.where==1)inv[c.type]++;if(c.where==2)pawn[c.type]++;if(c.where!=1&&!c.known)return false;}
+ for(auto& m:g.party){for(int i=0;i<5;i++){uint32_t v=get32(p);m.copies[i]=v;if(!v)continue;if(v>CopyLimit||equipped[v-1])return false;auto& c=g.copies[v-1];int type=i==0?m.weapon:i==1?m.armor:i==4?int(m.neck)-1:int(m.ring[i-2])-1;if(c.where!=3||c.type!=type)return false;equipped[v-1]=true;}for(auto v:{&m.blind,&m.curse,&m.prayer,&m.protection,&m.ice,&m.acid,&m.water,&m.healing}){*v=get32(p);if(*v>24)return false;}}
+ for(int k=0;k<CopyLimit;k++)if(g.copies[k].where==3&&!equipped[k])return false;for(int i=0;i<ItemCount;i++)if((items[i].kind==1&&i>=5)||(items[i].kind==2&&i>=14)||(items[i].kind>=6&&items[i].kind<=8)){if(inv[i]!=g.inventory[i]||pawn[i]!=g.pawn[i])return false;}for(auto& v:g.plateWeights){v=get32(p);if(v>ItemCount)return false;}for(auto& v:g.plateCopies)v=get32(p);for(int i=0;i<3;i++){uint32_t v=g.plateCopies[i];if(!g.plateWeights[i]){if(v)return false;continue;}int id=g.plateWeights[i]-1;bool magic=(items[id].kind==1&&id>=5)||(items[id].kind==2&&id>=14)||(items[id].kind>=6&&items[id].kind<=8);if(magic){if((v&65535)!=uint32_t(id)||((v>>16)&255)>1||(v>>24)>20)return false;}else if(v)return false;}for(auto& a:g.vendor)for(auto& v:a){uint32_t k=get32(p);if(k>ItemCount&&k!=255)return false;v=k;}return p==bytes+n;
+}
+}
