@@ -27,4 +27,4 @@ for at,v in c['chest_templates']:
  loot=v['loot']; ls=[(names.index(n),k) for n,k in loot.items() if n!='Gold']
  out.append('{'+str(at).replace('[','{').replace(']','}')+','+str(int(v['locked']))+','+str(int(v['trap']))+','+str(loot.get('Gold',0))+','+str(len(ls))+',{'+','.join(str(a) for a,b in ls)+'},{'+','.join(str(b) for a,b in ls)+'}},')
 out+=['};','constexpr int ChestCount=sizeof(chests)/sizeof(chests[0]), EncounterCount=sizeof(encounters)/sizeof(encounters[0]);','}']
-Path('HollowKeep_Native_011/GameContent.h').write_text('\n'.join(out)+'\n')
+Path('HollowKeep_Native_027/GameContent.h').write_text('\n'.join(out)+'\n')

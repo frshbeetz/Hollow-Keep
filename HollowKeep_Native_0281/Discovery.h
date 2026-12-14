@@ -1,0 +1,72 @@
+// Persistent bit positions. Append entries only. Narrative references use stable Campaign IDs.
+struct Reading {
+  const char *title, *art, *body;
+};
+const Reading stories[] = {
+    {"The grateful gate", features[2].kind, features[2].text},
+    {"Steel in the east", features[9].kind, features[9].text},
+    {"Beneath the stone", features[10].kind, features[10].text},
+    {"The muster roll", features[11].kind, features[11].text},
+    {"Bells below the prison", features[13].kind, features[13].text},
+    {"Orders to seal the crypt", features[15].kind, features[15].text},
+    {"The eyeless founder", features[18].kind, features[18].text},
+    {"Erased names", features[19].kind, features[19].text},
+    {"The monks' warning", features[24].kind, features[24].text},
+    {"The darkened star", features[27].kind, features[27].text},
+    {"The silent librarian", features[29].kind, features[29].text},
+    {"A voice in the dark", features[32].kind, features[32].text},
+    {"Beyond the foundation", features[33].kind, features[33].text},
+    {"A hall without a maker", features[34].kind, features[34].text},
+    {"The empty pedestal", features[35].kind, features[35].text},
+    {"The promise", features[36].kind, features[36].text},
+    {"When the Hollow calls", features[41].kind, features[41].text},
+    {"Inward barricades", features[42].kind, features[42].text},
+    {"A lid forced from within", features[44].kind, features[44].text},
+    {"Broken salt", features[45].kind, features[45].text},
+    {"The seventh circle", features[46].kind, features[46].text},
+    {"The warm shaft", features[47].kind, features[47].text},
+    {"Pedestal fragments", features[48].kind, features[48].text},
+    {"The vanished party", "Inscription", "The deep stone remembers the vanished party."},
+    {"Guardian of the lift", "Statue", "The guardian bars the lift."}};
+constexpr Reading guides[] = {
+    {"Chest", "Chest",
+     "Search for treasure. An unlocked chest opens freely. A locked chest needs a key or lockpick. Either "
+     "can be trapped."},
+    {"Door", "Door", "Face or stand beside a closed door and use Interact to open it."},
+    {"Gate", "Gate", "Find a linked lever or pressure plate to open the way."},
+    {"Secret", "Secret", "Search for hidden passages, then interact with a discovered entrance."},
+    {"Rubble", "Rubble", "Inspect debris for clues. Clear a blocked passage from an adjacent tile."},
+    {"Stairs", "Down", "Travel between connected floors. Check your supplies before descending."},
+    {"Surface", "Surface", "Return to Greyhaven from the dungeon entrance."},
+    {"Elevator", "Elevator", "Travel between unlocked landings in the Endless Descent."},
+    {"Lever", "Lever", "Operate the lever to change the linked gate."},
+    {"Switch", "Switch", "A concealed mechanism can reveal a hidden route."},
+    {"Alcove", "Alcove", "Search the recess for hidden valuables or supplies."},
+    {"Shrine", "Shrine", "Receive healing and relief from poison and paralysis for the living party."},
+    {"Altar", "Altar",
+     "Lift a binding curse or bless and name an ordinary weapon. One ritual exhausts the altar."},
+    {"Fountain", "Fountain", "Choose who drinks. Its water may grant a blessing or cause harm."},
+    {"Plate", "Plate",
+     "Stand on it or leave an item to hold the gate open. Retrieve the item to release it."},
+    {"Weapon rack", "Weapon rack", "Search the abandoned rack for equipment."},
+    {"Skeleton", "Skeleton", "Search the remains for anything the dead left behind."},
+    {"Sarcophagus", "Sarcophagus", "Inspect the lid for clues or treasure. Beware of locks and traps."},
+    {"Bookshelf", "Bookshelf", "Search the shelves for books, scrolls or supplies."},
+    {"Brazier", "Brazier", "Use its flame to renew your light without spending a torch."},
+    {"Well", "Well", "Inspect the shaft for water or signs of deeper passages."},
+    {"Pit", "Pit", "Stepping into a pit can injure the whole party. A Dexterity save reduces the damage."},
+    {"Vending Machine", "Vending Machine", "Pay gold for one of four finite offers."},
+    {"Slot Machine", "Slot Machine", "Wager 5 gold. A spin can return 0, 5, 10, 15 or 100 gold."},
+    {"Mushroom patch", "Mushroom patch",
+     "Pick a cap to carry. Eat it later for a chance to heal, at the risk of poison."},
+    {"Alchemy table", "Alchemy table", "Salvage a bottled draught or a field supply."},
+    {"Crystal formation", "Crystal formation", "Search for a valuable or a burst of mana."},
+    {"Enchanted mirror", "Enchanted mirror", "Look into the glass to reveal the floor and veil the party."},
+    {"Offering bowl", "Offering bowl", "Offer a valuable to restore mana and ward the living."},
+    {"One-way door", "One-way", "These doors swing in only one direction. Plan a different return route."},
+    {"Teleport", "Teleport",
+     "Stepping on a portal transports the party elsewhere, sometimes to another floor."}};
+constexpr int GuideCount = sizeof(guides) / sizeof(Reading), StoryCount = sizeof(stories) / sizeof(Reading);
+static_assert(GuideCount <= 64 && StoryCount <= 64, "Discovery bit budget");
+constexpr int WildCap = 182;
+inline bool identifiableStack(int id) { return id == WildCap || potionIndex(id) >= 0; }

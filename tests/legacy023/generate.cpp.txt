@@ -1,0 +1,4 @@
+#include "HollowKeep_Native_023/HollowKeep_Native_023.ino"
+#include <fstream>
+#include <cassert>
+int main(int argc,char** argv){assert(argc==2);fsReady=true;scanSaves();expeditionAction(1);game.g.won=1;game.g.gold=2468;assert(saveState());returnTitle();ui.worldSeed=12345;expeditionAction(3);game.g.town=0;game.g.chest[0]=8;travelAction(1);assert(endless.depth==2);game.g.gold=1357;assert(saveState());returnTitle();for(auto &f:LittleFS.files){std::ofstream out(std::string(argv[1])+f.first,std::ios::binary);out.write((char*)f.second.data(),f.second.size());assert(out.good());}}

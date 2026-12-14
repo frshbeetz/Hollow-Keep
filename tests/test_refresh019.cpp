@@ -1,5 +1,5 @@
-#include "../HollowKeep_Native_022/UI.h"
-#include "../HollowKeep_Native_022/RefreshPolicy.h"
+#include "../HollowKeep_Native_0281/UI.h"
+#include "../HollowKeep_Native_0281/RefreshPolicy.h"
 #include <cassert>
 #include <iostream>
 using namespace hk;
@@ -22,7 +22,7 @@ int main(){
  auto b=selectionWindow(true,1,4);assert(b.y==191&&b.h==30);
  auto c=selectionWindow(false,0,1);assert(c.y==38&&c.h==34);
  auto d=selectionWindow(false,8,9);assert(d.y==38&&d.h==197);
- ui.go(Title);ui.build();assert(ui.rows[4].id==4);ui.selected=4;ui.action('a');assert(ui.requestFull);ui.requestFull=false;
- ui.go(Explore);g.g.town=0;ui.action('j');assert(ui.view==Journal);ui.build();ui.selected=7;ui.action('a');assert(ui.requestFull);ui.requestFull=false;ui.selected=5;ui.action('a');assert(ui.requestSave);
+ ui.go(Title);ui.build();assert(ui.rows[4].id==3);ui.selected=4;ui.action('a');assert(ui.view==StorageMenu);ui.selected=4;ui.action('a');assert(ui.requestFull);ui.requestFull=false;
+ ui.go(Explore);g.g.town=0;ui.action('j');assert(ui.view==Journal);ui.build();ui.selected=9;ui.action('a');assert(ui.requestFull);ui.requestFull=false;ui.selected=7;ui.action('a');assert(ui.requestSave);
  std::cout<<"Refresh policy, four-way grid navigation, disabled-cell skipping, selection windows, journal and town controls passed.\n";
 }
