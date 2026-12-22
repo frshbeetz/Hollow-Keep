@@ -1,0 +1,18 @@
+=== menu ===
+Title routes, journal, nested town menus, independent saves, draft storage, confirmed selective reset passed
+=== ui ===
+Company context, Codex paging and encounter panel navigation passed
+=== draftbook ===
+Two-floor workshop, tile brush, SD reload, sandbox ascent and descent passed
+=== regressions021 ===
+Equipped rows, persisted lever state, plate-gate save, surface/temple checkpoints, independent victorious imports and cancellation passed
+=== physical ===
+Physical controller mapping (65536 masks), debounce, held/chord suppression, wraparound, register configuration, optional detection, busy queue without Bluetooth, no busy dungeon actions, fault recovery and queue isolation passed.
+=== battery ===
+Optional fuel gauge: detection, conversion, retry, absent/invalid data, clamp, icon visibility and four map directions passed.
+=== storage024 ===
+Campaign export, independent SD mutation, scan isolation, failed save and title retention passed.
+=== archive024 ===
+Endless missing/corrupt archive refusal, interrupted export, verified copy, revisit persistence and isolation passed.
+=== playtest024 ===
+Playtest guards: invalid legacy records preserved, reset locked, confirmed unmounted initialization, unmounted play refused, SD mount/retry passed.
