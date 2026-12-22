@@ -20,6 +20,7 @@ inline uint64_t freshId() {
 struct ItemCopy {
   uint16_t type = 0;
   uint8_t where = 0, known = 0, charge = 0, unbound = 0;
+  uint8_t coating = 0, coatUses = 0;
   uint64_t uid = 0, origin = 0;
   char name[16] = {}, first[16] = {};
   uint32_t total = 0, kills = 0, bosses = 0, deepest = 0, level[14] = {};

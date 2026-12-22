@@ -14,9 +14,10 @@ constexpr size_t GameWords = RosterGameWords + 24; // 20 portrait IDs and two ui
 constexpr size_t PreviousTotal = SaveSize + 12 + PreviousWords * 4;
 constexpr size_t Total027 = SaveSize + 12 + GameWords * 4;
 constexpr size_t Fixed028 = Total027 + 4 * (5 * (182 - 123) + 12 - 128 + 8 + 20);
-constexpr size_t Fixed0281 = Fixed028 + 20 * (ItemCount - 182) + 16;
-static_assert(Fixed0281 < 20000, "update record budget");
-inline size_t recordSize(const GameData &g) { return Fixed0281 + g.copies.size * InstanceWords * 4; }
+constexpr size_t Fixed0281 = Fixed028 + 20 * (183 - 182) + 16;
+constexpr size_t Fixed0283=Fixed0281+20*(ItemCount-183)+48*4;
+static_assert(Fixed0283 < 20000, "update record budget");
+inline size_t recordSize(const GameData &g) { return Fixed0283 + g.copies.size * InstanceWords * 4; }
 inline void put64(uint8_t *&p, uint64_t v) {
   put32(p, v);
   put32(p, v >> 32);
@@ -29,7 +30,7 @@ inline size_t encodeGame(const Engine &e, const Game &game, uint32_t seq, uint8_
   encode(e.s, seq, bytes);
   uint8_t *p = bytes + SaveSize;
   size_t n = recordSize(game.g);
-  put32(p, 0x39474b48);
+  put32(p, 0x3b474b48);
   put32(p, (n - SaveSize - 12) / 4);
   put32(p, 0);
   auto &g = game.g;
@@ -40,7 +41,7 @@ inline size_t encodeGame(const Engine &e, const Game &game, uint32_t seq, uint8_
     memcpy(p, m.name, 16);
     p += 16;
   }
-  for (uint32_t v : {g.gold, g.treasure, g.rng, g.won, g.town, g.stepsToFight, 0u})
+  for (uint32_t v : {g.gold, g.treasure, g.rng, g.won, g.town, g.stepsToFight, g.legacyDepthBoundary})
     put32(p, v);
   for (auto a : {g.inventory, g.pawn, g.found})
     for (int i = 0; i < ItemCount; i++)
@@ -79,7 +80,7 @@ inline size_t encodeGame(const Engine &e, const Game &game, uint32_t seq, uint8_
   memcpy(p, g.appearance, 16);
   p += 16;
   for (auto &c : g.copies) {
-    put32(p, c.type);
+    put32(p, c.type | (uint32_t(c.coating)<<16) | (uint32_t(c.coatUses)<<24));
     put32(p, c.where | (uint32_t(c.known) << 8) | (uint32_t(c.charge) << 16) | (uint32_t(c.unbound) << 24));
     put64(p, c.uid);
     put64(p, c.origin);
@@ -131,6 +132,7 @@ inline size_t encodeGame(const Engine &e, const Game &game, uint32_t seq, uint8_
     put32(p, uint32_t(v));
     put32(p, uint32_t(v >> 32));
   }
+  for(auto &bins:g.partial)for(auto v:bins)put32(p,v);
   if (p != bytes + n)
     return 0;
   p = bytes + SaveSize + 8;
@@ -139,20 +141,20 @@ inline size_t encodeGame(const Engine &e, const Game &game, uint32_t seq, uint8_
 }
 inline bool decodeGame(const uint8_t *bytes, size_t n, State &s, GameData &g, uint32_t &seq,
                        bool procedural = false) {
-  bool latest = n >= Fixed0281 && n <= MaxRecord && (n - Fixed0281) % (4 * InstanceWords) == 0;
+  bool alchemy=n>=Fixed0283 && n<=MaxRecord && (n-Fixed0283)%(4*InstanceWords)==0;
+  bool latest = alchemy || (n >= Fixed0281 && n <= MaxRecord && (n - Fixed0281) % (4 * InstanceWords) == 0);
   bool modern = latest || (n >= Fixed028 && n <= MaxRecord && (n - Fixed028) % (4 * InstanceWords) == 0);
   if (!modern && n != Total027 && n != RosterTotal && n != PreviousTotal)
     return false;
-  int limit = latest   ? ItemCount
+  int limit = alchemy ? ItemCount : latest ? 183
               : modern ? 182
                        : 123,
-      slots = modern ? (n - (latest ? Fixed0281 : Fixed028)) / (4 * InstanceWords) : 128;
+      slots = modern ? (n - (alchemy ? Fixed0283 : latest ? Fixed0281 : Fixed028)) / (4 * InstanceWords) : 128;
   if (slots > InstanceBudget || !decode(bytes, SaveSize, s, seq, procedural))
     return false;
   const uint8_t *p = bytes + SaveSize;
-  if (get32(p) != (latest   ? 0x39474b48
-                   : modern ? 0x38474b48
-                            : 0x33474b48) ||
+  uint32_t signature=get32(p);
+  if ((alchemy ? signature!=0x3b474b48 : latest ? (signature!=0x39474b48 && signature!=0x3a474b48) : signature!=(modern?0x38474b48:0x33474b48)) ||
       get32(p) != (n - SaveSize - 12) / 4 ||
       get32(p) != (crc32(bytes + SaveSize + 12, n - SaveSize - 12) ^ crc32(bytes, SaveSize)))
     return false;
@@ -174,7 +176,9 @@ inline bool decodeGame(const uint8_t *bytes, size_t n, State &s, GameData &g, ui
   }
   for (auto v : {&g.gold, &g.treasure, &g.rng, &g.won, &g.town, &g.stepsToFight})
     *v = get32(p);
-  get32(p);
+  g.legacyDepthBoundary=get32(p);
+  if(signature!=0x3a474b48 && signature!=0x3b474b48)g.legacyDepthBoundary=0;
+  if(g.legacyDepthBoundary>4097 || (!procedural && g.legacyDepthBoundary))return false;
   if (!g.rng || g.town > 1 || g.won > 1)
     return false;
   for (auto a : {g.inventory, g.pawn, g.found})
@@ -291,6 +295,7 @@ inline bool decodeGame(const uint8_t *bytes, size_t n, State &s, GameData &g, ui
   for (auto &c : g.copies) {
     uint32_t v = get32(p);
     if (modern) {
+      if(alchemy){c.coating=v>>16;c.coatUses=v>>24;v&=65535;}
       if (v >= uint32_t(limit))
         return false;
       c.type = v;
@@ -318,6 +323,7 @@ inline bool decodeGame(const uint8_t *bytes, size_t n, State &s, GameData &g, ui
           c.unbound > 1 || (!total && c.name[0]) ||
           (total && (items[c.type].kind != 1 || items[c.type].magic)))
         return false;
+      if((c.coating==0)!=(c.coatUses==0) || (c.coating && (c.coating<13 || c.coating>16 || c.coatUses>6 || items[c.type].kind!=1 || !c.where)))return false;
       if (!c.where) {
         if (c.uid || c.origin || c.total || v || c.type || c.kills || c.deepest || c.first[0])
           return false;
@@ -500,6 +506,8 @@ inline bool decodeGame(const uint8_t *bytes, size_t n, State &s, GameData &g, ui
       if (m.name[0])
         m.portrait = portraitId(m);
   }
+  if(alchemy){for(int a=0;a<16;a++){uint32_t sum=0;for(auto &v:g.partial[a]){v=get32(p);if(v>999)return false;sum+=v;}
+    for(int i=0;i<ItemCount;i++)if(potionIndex(i)==a && sum>g.inventory[i])return false;}}
   if (p != bytes + n)
     return false;
   if (modern)

@@ -77,13 +77,14 @@ enum Screen {
   RitualBlessing,
   RitualName,
   RitualConfirm,
-  WeaponInfo
+  WeaponInfo, SellConfirm, ShutdownConfirm, Farewell, Spinning, CoatWeapon, CoatConfirm, FountainConfirm
 };
 struct MenuRow {
   char label[62];
   int id;
   bool enabled;
   int copy;
+  int dose;
 };
 class UI {
 public:
@@ -106,6 +107,8 @@ public:
     }
     MenuRow &operator[](int i) { return more.size ? more[i] : small[i]; }
   } rows;
+  int sourceDose=0, coatingCopy=-1;
+  int saleId=-1,saleCopy=-1,saleRow=0; bool shutdownRequest=false, spinRequest=false;
   bool unknownOnly = false, lifting = false, editingWeapon = false, renaming = false;
   int ritualSlot = -1, ritualChoice = 0, altarId = -1, overlay = 0, remembered = 0, rememberTab = 0,
       inspected = -1;
@@ -144,6 +147,10 @@ public:
   bool gameplay() const {
     switch (view) {
     case Title:
+    case ShutdownConfirm:
+    case Farewell:
+    case Spinning:
+    case SellConfirm:
     case SaveManager:
     case SaveName:
     case SaveDetail:
@@ -441,7 +448,7 @@ public:
     if (view == Inventory)
       bagReturn = selected;
     bool restore = s == Inventory && (view == Targets || view == WeaponInfo || view == PotionMode ||
-                                      view == SpellItems || view == Jewelry);
+                                      view == SpellItems || view == Jewelry || view == CoatWeapon || view == CoatConfirm);
     if (s == Inventory && !restore)
       unknownOnly = false;
     pager = 0;
@@ -454,12 +461,13 @@ public:
       lowerKeys = false;
     }
   }
-  void row(const char *label, int id, bool enabled = true, int copy = -1) {
+  void row(const char *label, int id, bool enabled = true, int copy = -1, int dose=0) {
     if (n >= rows.capacity)
       return;
     snprintf(rows[n].label, sizeof(rows[n].label), "%s", label);
     rows[n].id = id;
     rows[n].copy = copy;
+    rows[n].dose = dose;
     rows[n++].enabled = enabled;
   }
   void equippedRows() {
@@ -481,8 +489,8 @@ public:
   void build() {
     n = 0;
     if ((view == Inventory || view == Sell || view == PlateItems || view == Buy || view == RitualWeapon ||
-         view == SpellItems || view == IdentifyShop) &&
-        !rows.ensure(ItemCount + 32 + game.g.copies.size)) {
+         view == SpellItems || view == IdentifyShop || view == CoatWeapon) &&
+        !rows.ensure(ItemCount + 80 + game.g.copies.size)) {
       game.say("Menu memory unavailable.");
       selected = 0;
       return;
@@ -514,7 +522,15 @@ public:
       row("Dungeon Workshop", 2);
       row("Save Manager", 4);
       row("System", 3);
+      row("Shutdown", 6);
       break;
+    case ShutdownConfirm:
+      row("Cancel", 0); row("Save and shut down", 1); break;
+    case SellConfirm:
+      row("Cancel", 0);
+      if(saleCopy>=0)snprintf(b,sizeof(b),"Sell %.31s [%d] - %u G",game.copyLabel(saleCopy),saleCopy+1,items[saleId].price/2);
+      else snprintf(b,sizeof(b),"Sell %.38s - %u G",items[saleId].name,items[saleId].price/2);
+      row(b,1); break;
     case Town:
       row("Enter the Keep", 0, game.alive());
       row("Inn", 1);
@@ -636,8 +652,25 @@ public:
       break;
     case PotionMode:
       row("Drink / administer", 0);
-      row("Throw at enemy", 1);
+      if(game.combat())row("Throw at enemy", 1);
+      if(game.coatingPotion(source))row("Coat weapon (1/4)",2);
       break;
+    case CoatWeapon:
+      for(int k=0;k<g.copies.size;k++)if(game.coatEligible(k)){
+        auto &c=g.copies[k];
+        if(c.coatUses)snprintf(b,sizeof(b),"C%u %.32s [%d]",unsigned(c.coatUses),game.copyLabel(k),k+1);
+        else snprintf(b,sizeof(b),"%.40s [%d]",game.copyLabel(k),k+1);
+        row(b,k);
+      }
+      break;
+    case CoatConfirm:
+      row("Cancel",0);
+      if(coatingCopy>=0 && coatingCopy<g.copies.size)
+        snprintf(b,sizeof(b),"%s %.32s",g.copies[coatingCopy].coatUses?"Replace coat:":"Coat",game.copyLabel(coatingCopy));
+      else snprintf(b,sizeof(b),"Coat weapon");
+      row(b,1);break;
+    case FountainConfirm:
+      row("Cancel",0);row("Drink from fountain",1);break;
     case Ritual:
       row("Consecrate a weapon", 0);
       row("Lift a binding curse", 1);
@@ -726,7 +759,7 @@ public:
       row("Reset saves (locked)", 3);
       row("Refresh display", 7);
       row("Retry SD mount", 8);
-      row("Memory status", 9);
+      row("System Status", 9);
       row("Main Menu", 4);
       break;
     case SaveManager:
@@ -855,7 +888,7 @@ public:
       break;
     case PlateItems:
       for (int i = 0; i < ItemCount; i++)
-        if (g.inventory[i] && !tracked(i)) {
+        if (game.doseCount(i) && !tracked(i)) {
           game.displayLabel(i, b, sizeof(b));
           row(b, i);
         }
@@ -886,7 +919,7 @@ public:
       }
       break;
     case Slots:
-      row("Spin - 5 G", 0, g.gold >= 5);
+      row("Spin - 5 G", 0);
       row("Leave", 1);
       break;
     case Chest:
@@ -914,10 +947,8 @@ public:
             continue;
           snprintf(b, sizeof(b), "%s - %u G", label, d.price);
           row(b, i, g.gold >= d.price);
-        } else if (g.inventory[i]) {
-
-          snprintf(b, sizeof(b), "%s x%lu%s", label, (unsigned long)g.inventory[i],
-                   view == Sell ? " (sell)" : "");
+        } else if (game.doseCount(i)) {
+          snprintf(b, sizeof(b), "%.38s x%lu - %u G", label, (unsigned long)game.doseCount(i), d.price/2);
           row(b, i);
         }
       }
@@ -929,10 +960,8 @@ public:
 
         if (view == Buy)
           snprintf(b, sizeof(b), "%s [%d] - %u G", game.copyLabel(k), k + 1, d.price);
-        else if (c.known && d.kind == 8)
-          snprintf(b, sizeof(b), "%s [%d] %u charges", d.name, k + 1, c.charge);
         else
-          snprintf(b, sizeof(b), "%s [%d]", game.copyLabel(k), k + 1);
+          snprintf(b, sizeof(b), "%.36s [%d] - %u G", game.copyLabel(k), k + 1,d.price/2);
         row(b, c.type, view == Buy ? g.gold >= d.price : true, k);
       }
       if (view == Sell)
@@ -1043,12 +1072,8 @@ public:
           bool mana = operation == 1 && !game.unknown(source) &&
                       (potionIndex(source) == 1 || potionIndex(source) == 3);
           snprintf(b, sizeof(b), "%s %lu/%lu %s", p.name, (unsigned long)(mana ? p.mp : p.hp),
-                   (unsigned long)(mana ? p.maxmp : p.maxhp), mana ? "MP" : "HP");
-          row(b, i,
-              operation == 1 ? p.hp > 0 && (!mana || (p.maxmp && p.mp < p.maxmp))
-              : operation == 2 && !strcmp(spells[spell].target, "dead") ? !p.hp
-              : operation == 2 && !strcmp(spells[spell].target, "ally") ? p.hp > 0
-                                                                        : true);
+                   (unsigned long)(mana ? p.maxmp : p.maxhp), mana ? (!p.maxmp?"NO MP":p.mp==p.maxmp?"MP FULL":"MP") : !p.hp?"DEAD":"HP");
+          row(b, i);
         }
       break;
     case CreateRole:
@@ -1082,7 +1107,7 @@ public:
       auto c = game.chestData[i].at;
       e.removed[c.l][c.y][c.x] = game.g.chest[i] & 8;
     }
-    if (!game.alive() && !game.g.town && view != Dead && view != Title && view != Expeditions &&
+    if (!game.alive() && !game.g.town && view != Dead && view != Title && view != ShutdownConfirm && view != Farewell && view != Expeditions &&
         view != ImportConfirm && view != StorageMenu && view != StorageConfirm && view != ResetConfirm &&
         view != Workshop && view != DraftEdit && view != DraftPlay && view != SeedEdit &&
         view != DraftBrush && view != CardMenu && view != DraftArchive && view != SaveManager &&
@@ -1093,7 +1118,7 @@ public:
   }
   bool combatPanel() const {
     return game.combat() && (view == Combat || view == PotionMode || view == Targets || view == Spells ||
-                             view == Inventory || view == SpellItems);
+                             view == Inventory || view == SpellItems || view == CoatWeapon || view == CoatConfirm);
   }
   int columns() const {
     return view == Combat                                                                        ? 3
@@ -1142,6 +1167,8 @@ public:
     }
   }
   void back() {
+    if(view==SellConfirm){go(Sell);selected=saleRow;return;}
+    if(view==ShutdownConfirm){go(Title);return;}
     if (editingWeapon) {
       editingWeapon = false;
       go(RitualName);
@@ -1179,6 +1206,9 @@ public:
       go(Journal);
       return;
     }
+    if(view==CoatWeapon){go(PotionMode);return;}
+    if(view==CoatConfirm){go(CoatWeapon);return;}
+    if(view==FountainConfirm){go(Interact);return;}
     if (view == PotionMode) {
       go(Inventory);
       return;
@@ -1714,6 +1744,8 @@ public:
       else if (id == 2) {
         go(Workshop);
         draftSaveRequest = true;
+      } else if (id == 6) {
+        go(ShutdownConfirm);
       } else if (id == 3) {
         go(StorageMenu);
         storageRequest = 1;
@@ -1947,7 +1979,14 @@ public:
       spellOrigin = Casters;
       go(Spells);
       break;
+    case CoatWeapon:
+      coatingCopy=id;go(CoatConfirm);break;
+    case CoatConfirm:
+      if(!id)go(CoatWeapon);else if(game.coatWeapon(source,coatingCopy,sourceDose))after();break;
+    case FountainConfirm:
+      if(!id)go(Interact);else {operation=6;targetOrigin=FountainConfirm;go(Targets);}break;
     case PotionMode:
+      if(id==2){go(CoatWeapon);break;}
       operation = id ? 7 : 1;
       targetOrigin = PotionMode;
       go(Targets);
@@ -2068,9 +2107,9 @@ public:
           go(Slots);
         } else if (!strcmp(f.kind, "Fountain")) {
           source = id;
-          targetOrigin = Interact;
-          operation = 6;
-          go(Targets);
+          if(g.used[id]){game.exhausted("Fountain");go(Explore);}
+          else if(g.inventory[itemId("Empty flask")]){game.bottleFountain(id);go(Explore);}
+          else go(FountainConfirm);
         } else if (!strcmp(f.kind, "Surface")) {
           game.surface();
           go(Town);
@@ -2112,7 +2151,7 @@ public:
       break;
     case Slots:
       if (id == 0)
-        game.gamble();
+        spinRequest=true;
       else
         go(Interact);
       break;
@@ -2133,6 +2172,7 @@ public:
       }
       auto &d = items[id];
       source = id;
+      sourceDose=rows[selected].dose;
       targetOrigin = Inventory;
       if (d.kind == 4 || d.kind == 8) {
         if (d.kind == 8 && game.unknown(id)) {
@@ -2172,7 +2212,7 @@ public:
       } else if ((d.kind == 1 || d.kind == 2 || d.kind == 6 || d.kind == 7) && !game.combat()) {
         operation = 4;
         go(Targets);
-      } else if (d.potion >= 0 && game.combat())
+      } else if (d.potion >= 0 && (game.combat() || game.coatingPotion(id)))
         go(PotionMode);
       else if (game.consumable(id)) {
         operation = 1;
@@ -2186,7 +2226,18 @@ public:
         game.say("Cannot purchase.");
       break;
     case Sell:
-      game.sell(id);
+      saleId=id; saleCopy=rows[selected].copy; saleRow=selected;
+      if(game.unknown(id)) {game.say("Identify the item before selling.");break;}
+      go(SellConfirm); break;
+    case SellConfirm:
+      if(id==1){
+        if(saleCopy>=0 && (saleCopy>=g.copies.size || g.copies[saleCopy].where!=1 || g.copies[saleCopy].type!=saleId))
+          game.say("Item no longer available.");
+        else {game.selectCopy(saleCopy); if(!game.sell(saleId)) game.say("Cannot sell this item.");}
+      }
+      go(Sell);selected=saleRow;break;
+    case ShutdownConfirm:
+      if(id==1) shutdownRequest=true; else go(Title);
       break;
     case Party:
       ledgerOrigin = Party;
@@ -2315,21 +2366,20 @@ public:
       break;
     case Targets:
       if (operation == 7) {
-        if (game.toss(source, id))
+        if (game.toss(source, id,sourceDose))
           after();
       } else if (operation == 0) {
         game.attack(id);
         after();
       } else if (operation == 1) {
-        if (game.supply(source, id))
+        if (game.supply(source, id,sourceDose))
           after();
-        else
-          game.say("Invalid supply or target.");
       } else if (operation == 2) {
         if (game.cast(who, spell, id, scroll))
           after();
-        else
-          game.say("Invalid target.");
+        else if(!strcmp(spells[spell].target,"dead")&&g.party[id].hp)game.say("Choose a fallen companion.");
+        else if(!strcmp(spells[spell].target,"ally")&&!g.party[id].hp)game.say("Choose a living companion.");
+        else game.say("Invalid target.");
       } else if (operation == 3) {
         game.study(source, id);
         go(Inventory);

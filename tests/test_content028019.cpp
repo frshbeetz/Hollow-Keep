@@ -1,4 +1,4 @@
-#include "../HollowKeep_Native_0281/HollowKeep_Native_0281.ino"
+#include "../HollowKeep_Native_0283/HollowKeep_Native_0283.ino"
 #include <iostream>
 #include <cassert>
 #include <set>
@@ -16,7 +16,7 @@ template <size_t N> void checkArt(const Art (&table)[N], const char *name) {
   assert(shapes.insert(std::string((const char *)a->seg, a->n * sizeof(ArtSeg))).second);
 }
 int main() {
-  static_assert(ItemCount == 183 && SpellCount == 38, "content counts");
+  static_assert(ItemCount == 184 && SpellCount == 38, "content counts");
   static_assert(sizeof(monsterNames) / sizeof(*monsterNames) == 30 &&
                     sizeof(geomorphs) / sizeof(*geomorphs) == 96,
                 "world counts");
@@ -24,7 +24,7 @@ int main() {
   for (auto &a : artTable)
     if (strcmp(a.name, "Lever down"))
       featuresSeen.insert(a.name);
-  assert(featuresSeen.size() == 36);
+  assert(featuresSeen.size() == 40);
   int kinds[11] = {}, potions = 0;
   int masks[] = {1, 3, 15, 13, 9, 1, 1, 2, 4, 8, 2, 9, 1, 3, 1, 1, 7, 11, 9, 3, 9};
   for (int i = 0; i < ItemCount; i++) {
@@ -52,7 +52,7 @@ int main() {
       assert(!d.magic && (d.kind == 1 || d.kind == 2 || (d.kind == 3 && d.potion < 2)));
     kinds[d.kind]++;
   }
-  int expected[] = {0, 21, 16, 27, 38, 38, 10, 8, 13, 2, 10};
+  int expected[] = {0, 21, 16, 28, 38, 38, 10, 8, 13, 2, 10};
   for (int i = 0; i < 11; i++)
     assert(kinds[i] == expected[i]);
   assert(potions == 16);
@@ -107,7 +107,7 @@ int main() {
       std::cout << "\n";
     }
   for (int i = 0; i < ItemCount; i++)
-    if (items[i].kind != 9 && i!=WildCap)
+    if (items[i].kind != 9 && i!=WildCap && i!=itemId("Empty flask"))
       assert(seen[i]);
   bool species[30] = {}, found[5] = {};
   game.g.town = 0;
@@ -163,7 +163,7 @@ int main() {
   }
   assert(drops >= 220 && drops < 380);
   std::cout << shapes.size()
-            << " distinct bounded new illustrations. 180 items sampled, 30 species, 36 features, 6 "
+            << " distinct bounded new illustrations. 180 items sampled, 30 species, 36 feature types plus four depleted variants, 6 "
                "environments, masks, ranks, stats, interactions and vending passed. Wandering drops "
             << drops << "/5000.\n";
 }

@@ -1,3 +1,4 @@
+#include "FarewellArt.h"
 #include <Arduino.h>
 #include <SPI.h>
 #include <Bluepad32.h>
@@ -176,6 +177,7 @@ bool readRecord(const char *path, State &s, GameData &g, uint32_t &q, uint32_t *
     n = size - 20;
   }
   bool ok = decodeGame(workspace().saveBytes, n, s, g, q, meta != nullptr);
+  if(ok && meta && g.legacyDepthBoundary>meta[2]+1)ok=false;
   if (!ok)
     Serial.printf("Rejected save %s: validation failed\n", path);
   return ok;
@@ -232,7 +234,8 @@ bool loadState() {
       auto m = chooseA ? ma : mb;
       if (runtime().game.g.needsIndex)
         indexArchives(m[0], m[1], m[2]);
-      runtime().endless.prepare(m[0], m[1]);
+      if(!runtime().game.g.legacyDepthBoundary)runtime().game.g.legacyDepthBoundary=m[2]+1;
+      runtime().endless.prepare(m[0], m[1],m[1]>=runtime().game.g.legacyDepthBoundary);
       runtime().endless.furthest = m[2];
       runtime().endless.unlocked = m[3];
       runtime().endless.bind(runtime().game);
@@ -621,7 +624,8 @@ void expeditionAction(int req) {
       return;
     }
     runtime().endless.furthest = runtime().endless.unlocked = 1;
-    runtime().endless.prepare(seed, 1);
+    runtime().game.g.legacyDepthBoundary=1;
+    runtime().endless.prepare(seed, 1,true);
     runtime().endless.freshFloor(runtime().game);
     runtime().game.g.town = 1;
     runtime().game.g.won = 0;
@@ -865,7 +869,7 @@ void travelAction(int req) {
     return;
   }
   runtime().endless.furthest = std::max(runtime().endless.furthest, d);
-  runtime().endless.prepare(runtime().endless.seed, d);
+  runtime().endless.prepare(runtime().endless.seed, d,d>=runtime().game.g.legacyDepthBoundary && runtime().game.g.legacyDepthBoundary!=0);
   runtime().endless.freshFloor(runtime().game, req == -1);
   restoreFloor();
   runtime().engine.observe();
@@ -1010,9 +1014,10 @@ void drawMap(int ax, int ay, int aw, int ah) {
         if (px >= ax && px < ax + aw && py >= ay && py < ay + ah)
           display.fillRect(px, py, 1, 1, GxEPD_BLACK);
       }
-  for (int f = -r + 1; f < r; f++)
-    for (int side = -r + 1; side < r; side++) {
-      bool arrow = (f >= 0 && abs(side) <= r - 1 - f) || (f < 0 && abs(side) <= r / 3);
+  int ar=std::max(1,r*2/3);
+  for (int f = -ar; f <= ar; f++)
+    for (int side = -ar; side <= ar; side++) {
+      bool arrow = (f >= 0 && abs(side) <= ar - f) || (f < 0 && abs(side) <= ar / 3);
       if (!arrow)
         continue;
       int px = cx + dx[d] * f + dy[d] * side, py = cy + dy[d] * f - dx[d] * side;
@@ -1026,6 +1031,9 @@ const char *screenTitle() {
     return "Choose caster";
   case PotionMode:
     return "Potion";
+  case CoatWeapon: return "Choose weapon";
+  case CoatConfirm: return "Confirm coating";
+  case FountainConfirm: return "No empty flask";
   case Ritual:
     return "Altar";
   case RitualWeapon:
@@ -1049,7 +1057,7 @@ const char *screenTitle() {
   case GateVisit:
     return "Town Gate";
   case MemoryStatus:
-    return "Memory status";
+    return "System Status";
   case Guild:
     return "Adventurers' Guild";
   case GuildMember:
@@ -1064,6 +1072,9 @@ const char *screenTitle() {
     return "Choose weight";
   case Vending:
     return "Vending machine";
+  case SellConfirm: return "Confirm sale";
+  case ShutdownConfirm: return "Shutdown";
+  case Spinning: return "Slot machine";
   case Slots:
     return "Slot machine";
   case CompanyMenu:
@@ -1311,6 +1322,8 @@ void memoryScene() {
   textAt(9, 200, b);
   snprintf(b, sizeof(b), "PSRAM: %s   Allocation failures: %u", r.psramTotal ? "YES" : "NO", r.failures);
   textAt(9, 216, b);
+  if(battery.valid){snprintf(b,sizeof(b),"Battery: %u%% / %u mV%s",battery.percent,battery.millivolts,battery.charging?" (charging inferred)":"");textAt(9,234,b);}
+  else textAt(9,234,"Battery gauge unavailable");
   textAt(9, 273, "A Refresh    X Serial report    B Back");
 }
 void townLabel(int index) {
@@ -1487,7 +1500,7 @@ void menuScene() {
       runtime().ui.view == ShopMenu || runtime().ui.view == Temple)
     textAt(285, 9, b);
   if (runtime().ui.view == Title)
-    textAt(315, 10, "v0.2.8.1");
+    textAt(315, 10, "v0.2.8.3");
   if (runtime().ui.view == Town && runtime().engine.depth) {
     snprintf(b, sizeof(b), "Endless / seed %lu", (unsigned long)runtime().endless.seed);
     textAt(170, 21, b);
@@ -1616,6 +1629,7 @@ void menuScene() {
       b[30] = 0;
       textAt(i < 7 ? 8 : 206, 126 + 15 * (i % 7), b);
     }
+    if(c.coatUses){const char *coats[]={"Poison","Acid","Paralysis","Fire"}; snprintf(b,sizeof(b),"%s coating: %u %s left",coats[c.coating-13],unsigned(c.coatUses),items[c.type].reach==2?"shots":"hits");textAt(8,236,b);}
     textAt(8, 250, "B Back");
     return;
   } else if (runtime().ui.view == CodexDetail) {
@@ -1765,6 +1779,12 @@ void menuScene() {
                                                      : "-");
         textAt(x, y, b);
       }
+      if(p.copies[0] && runtime().game.g.copies[p.copies[0]-1].coatUses){
+        auto &c=runtime().game.g.copies[p.copies[0]-1];
+        const char *coats[]={"Poison","Acid","Paralysis","Fire"};
+        snprintf(b,sizeof(b),"%s coat: %u left",coats[c.coating-13],unsigned(c.coatUses));
+        textAt(205,222,b);
+      }
     } else {
       snprintf(b, sizeof(b), "Hit die d%d / Base attack +%d / Base save %d+", hd[p.role],
                attackBase[p.role], std::max(5, saveBase[p.role] - int(p.level) + 1));
@@ -1912,6 +1932,8 @@ void menuScene() {
         const char *label = runtime().ui.view == Targets      ? "Choose target"
                             : runtime().ui.view == Spells     ? "Choose spell"
                             : runtime().ui.view == PotionMode ? "Choose action"
+                            : runtime().ui.view == CoatWeapon ? "Choose weapon"
+                            : runtime().ui.view == CoatConfirm ? "Confirm coating"
                                                               : "Choose implement";
         snprintf(b, sizeof(b), "%s  %d/%d", label, runtime().ui.n ? runtime().ui.selected + 1 : 0,
                  runtime().ui.n);
@@ -1942,8 +1964,10 @@ void menuScene() {
                     (row.copy >= 0 ? !runtime().game.g.copies[row.copy].known : runtime().game.unknown(id));
       if (hidden)
         snprintf(info, sizeof(info), "Unknown. Identify at the Temple or with a spell.");
-      else
+      else {
         runtime().game.describeItem(id, info, sizeof(info));
+        if(row.dose>0 && row.dose<4){char full[260];snprintf(full,sizeof(full),"%s",info);snprintf(info,sizeof(info),"%d/4 bottle: scaled effect. %.190s",row.dose,full);}
+      }
     }
     wrapped(info, 8, 243, 63, 2);
     wrapped(runtime().engine.message, 8, 269, 63, 1);
@@ -1978,6 +2002,20 @@ void batteryIcon() {
     display.fillRect(x + 2 + i * 6, y + 2, 4, 7, GxEPD_BLACK);
   if (battery.percent <= 10)
     textAt(357, 287, "!");
+  if(battery.charging){sink.line(351,285,346,291);sink.line(346,291,351,291);sink.line(351,291,347,297);}
+}
+static bool shutDown=false, draftPending=false;
+void farewellScene(){
+  display.setFont(&FreeSerifBold12pt7b);
+  display.setCursor(117,30);display.print("HOLLOW KEEP");
+  for(int y=0;y<farewellHeight;y++) for(int x=0;x<farewellWidth;){
+    auto black=[&](int i){return farewellInk[y*(farewellWidth/8)+i/8]&(0x80>>(i%8));};
+    if(!black(x)){++x;continue;}
+    int start=x++;while(x<farewellWidth && black(x))++x;
+    display.fillRect(start,y+34,x-start,1,GxEPD_BLACK);
+  }
+  textAt(137,264,"The dungeon will wait.");
+  textAt(143,281,"Safe to power off.");
 }
 void scene() {
   display.fillScreen(GxEPD_WHITE);
@@ -1985,6 +2023,8 @@ void scene() {
   display.setTextSize(1);
   display.setTextWrap(false);
   auto &e = runtime().engine;
+  if(runtime().ui.view==Farewell){farewellScene();return;}
+  if(runtime().ui.view==Spinning){display.setFont(&FreeSerifBold12pt7b);display.setCursor(118,140);display.print("Spinning...");return;}
   if (mapView) {
     display.setFont(&FreeSerifBold12pt7b);
     display.setCursor(8, 24);
@@ -2138,7 +2178,7 @@ void refreshWindow(bool full, int x, int y, int w, int h) {
                runtime().ui.view != DraftEdit && runtime().ui.view != DraftPlay &&
                runtime().ui.view != Ledger && runtime().ui.view != PortraitPick &&
                runtime().ui.view != SeedEdit && runtime().ui.view != CodexDetail &&
-               runtime().ui.view != MemoryStatus;
+               runtime().ui.view != MemoryStatus && runtime().ui.view != Farewell && runtime().ui.view != Spinning;
   busyArmed = false;
   pollPhysical(true, true);
   physical.gate.blockHeld();
@@ -2167,6 +2207,7 @@ void refreshWindow(bool full, int x, int y, int w, int h) {
 }
 void refresh(bool full) { refreshWindow(full, 0, 0, 400, 300); }
 void action(char c) {
+  if(shutDown)return;
   if (runtime().ui.view == MemoryStatus && c == 'x') {
     serialMemory();
     return;
@@ -2194,6 +2235,31 @@ void action(char c) {
   bool wasTown = runtime().game.g.town, wasCombat = runtime().game.combat();
   uint32_t oldGold = runtime().game.g.gold;
   runtime().ui.action(c);
+  if(runtime().ui.shutdownRequest){
+    runtime().ui.shutdownRequest=false;
+    if(gameLoaded && !saveState()){
+      runtime().game.say("Shutdown cancelled: save failed. Resolve storage.");
+      refresh(false);return;
+    }
+    if(draftPending && !writeDraft()){runtime().game.say("Shutdown cancelled: draft save failed.");refresh(false);return;}
+    draftPending=false;
+    if(sdReady)SD.end();
+    if(fsReady)LittleFS.end();
+    sdReady=fsReady=false;gameLoaded=dirty=false;
+    navCount=0;mapView=false;
+    runtime().ui.go(Farewell);refresh(true);
+    display.epd2.hibernate();powered=false;shutDown=true;return;
+  }
+  if(runtime().ui.spinRequest){
+    runtime().ui.spinRequest=false;
+    if(runtime().game.gamble()){
+      runtime().ui.go(Spinning);refresh(false);
+      delay(950);navCount=0;
+      while(Serial.available())Serial.read();
+      physical.gate.blockHeld();armed=false;
+      runtime().ui.go(Slots);
+    }
+  }
   if (!runtime().game.g.town && wasTown)
     runtime().game.depthHistory();
   if (gameLoaded && expeditionReady() && !runtime().game.combat() &&
@@ -2216,10 +2282,10 @@ void action(char c) {
         runtime().game.say("SD unavailable; draft cannot be saved.");
       else
         loadDraft();
-    } else if (!writeDraft())
-      runtime().game.say("Draft not saved to SD; check card.");
-    else
-      runtime().game.say("Workshop draft saved to SD.");
+    } else {
+      draftPending=!writeDraft();
+      runtime().game.say(draftPending?"Draft not saved to SD; check card.":"Workshop draft saved to SD.");
+    }
   }
   if (runtime().ui.expeditionRequest) {
     int req = runtime().ui.expeditionRequest;
@@ -2270,7 +2336,7 @@ void action(char c) {
 void setup() {
   Serial.begin(115200);
   delay(1500);
-  Serial.println("Hollow Keep Native 0.2.8.1 - Treasures & Terrors");
+  Serial.println("Hollow Keep Native 0.2.8.3 - Treasures & Terrors");
   memoryReady = initializeGameMemory();
   if (!memoryReady) {
     Serial.println(
@@ -2319,6 +2385,7 @@ void loop() {
     delay(1000);
     return;
   }
+  if(shutDown){delay(1000);return;}
   BP32.update();
   if (!padReady())
     discardNav(false);

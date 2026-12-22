@@ -156,8 +156,13 @@ void credit(uint32_t ref, int species) {
 int strike(Member &p, Foe &f) {
   const ItemDef *d = p.weapon == NoGear ? nullptr : &items[p.weapon];
   ItemCopy *c = p.copies[0] ? &g.copies[p.copies[0] - 1] : nullptr;
-  if (f.hp <= 0 || !hit(attackBonus(p), f.ac - (d ? d->penetration : 0)))
-    return 0;
+  if(f.hp<=0) return 0;
+  bool landed=hit(attackBonus(p),f.ac-(d?d->penetration:0));
+  int coating=0;
+  if(c && c->coatUses && (landed || (d && d->reach==2))) {
+    coating=c->coating; if(!--c->coatUses)c->coating=0;
+  }
+  if(!landed)return 0;
   int dmg = physicalDamage(f.id, int(p.weapon),
                            int(roll(d ? d->power : 2)) + mod(ability(p, 0)) + blessing(p, 1) +
                                (e.depth ? std::max(0, int(p.level) - 4) : 0),
@@ -184,6 +189,10 @@ int strike(Member &p, Foe &f) {
     heal(p, blessing(p, 9));
   if (undead(f.id) && !boss(f.id) && f.hd <= 4 && proc(p, 13) && !savesAgainst(f))
     dmg = std::max(dmg, f.hp);
+  if(coating==13 && !poisonProof(f.id) && !savesAgainst(f)){f.poison=std::max(f.poison,2);f.poisonSource=p.copies[0];}
+  if(coating==14)dmg+=savesAgainst(f)?1:3;
+  if(coating==15 && !bindProof(f.id) && !savesAgainst(f))f.stun=std::max(f.stun,1);
+  if(coating==16){int fire=element(f.id,2,2);dmg+=fire;if(fire && !savesAgainst(f))f.burn=std::max(f.burn,1);}
   f.hp -= dmg;
   if (f.hp <= 0)
     credit(p.copies[0], f.id);
@@ -221,39 +230,36 @@ int utility(int id) const {
 bool consumable(int id) const {
   return identifiableStack(id) || id == itemId("Bandage") || utility(id) >= 0;
 }
-bool supply(int id, int target) {
-  if ((combat() && (!g.party[actor].hp || g.party[actor].paralyzed)) || id < 0 || id >= ItemCount ||
-      target < 0 || target > 3 || !g.party[target].hp || !consumable(id))
-    return false;
-  auto &p = g.party[target];
-  int a = potionIndex(id), u = utility(id);
-  if ((a == 1 || a == 3) && p.mp >= p.maxmp && !unknown(id))
-    return false;
-  if (!take(id))
-    return false;
-  if (id == WildCap) {
-    identify(id);
-    if (save(p, 4)) {
-      heal(p, 6);
-      say("%s eats a healing cap.", p.name);
-    } else {
-      p.poison = 4;
-      say("%s eats a toxic cap.", p.name);
-    }
-    if (combat())
-      finish();
-    return true;
-  }
-  if (a >= 0) {
-    identify(id);
+int scaled(int n,int q) const { return (n*q+3)/4; }
+bool coatingPotion(int id) const {return potionIndex(id)>=12 && !unknown(id);}
+bool coatEligible(int k) const {
+  if(k<0 || k>=g.copies.size)return false;
+  auto &c=g.copies[k]; if(!c.where || items[c.type].kind!=1)return false;
+  if(combat())return g.party[actor].hp && !g.party[actor].paralyzed && g.party[actor].copies[0]==uint32_t(k+1);
+  if(c.where==1)return true;
+  for(auto &m:g.party)if(m.copies[0]==uint32_t(k+1))return true;
+  return false;
+}
+bool coatWeapon(int id,int k,int q=0) {
+  q=pickDose(id,q); if(!q || !coatingPotion(id) || !coatEligible(k)){say("Cannot coat this weapon.");return false;}
+  int flask=itemId("Empty flask"), a=potionIndex(id);
+  if(q==1 && !roomFor(flask,1)){say("No room for an empty flask.");return false;}
+  removeDose(id,q);
+  if(q>1){++g.inventory[id];++g.partial[a][q-2];}else add(flask);
+  auto &c=g.copies[k];c.coating=a+1;c.coatUses=6;
+  say("%s coated: 6 %s.",copyLabel(k),items[c.type].reach==2?"shots":"hits");
+  if(combat())finish();return true;
+}
+void applyDraught(int id,Member &p,int q){
+  int a=potionIndex(id);identify(id);
     switch (a) {
     case 0:
     case 2:
-      heal(p, a ? 25 : 10);
+      heal(p, scaled(a ? 25 : 10,q));
       break;
     case 1:
     case 3:
-      p.mp = std::min(p.maxmp, p.mp + (a == 1 ? 4 : 10));
+      p.mp = std::min(p.maxmp, p.mp + scaled(a == 1 ? 4 : 10,q));
       break;
     case 4:
       p.poison = 0;
@@ -268,38 +274,59 @@ bool supply(int id, int target) {
       p.burning = p.poison = p.blind = p.paralyzed = p.curse = p.ice = p.acid = 0;
       break;
     case 8:
-      p.bless = 6;
+      p.bless = std::max(p.bless,uint32_t(scaled(6,q)));
       break;
     case 9:
-      p.protection = 6;
+      p.protection = std::max(p.protection,uint32_t(scaled(6,q)));
       break;
     case 10:
-      p.haste = 4;
+      p.haste = std::max(p.haste,uint32_t(scaled(4,q)));
       break;
     case 11:
-      p.veil = 4;
+      p.veil = std::max(p.veil,uint32_t(scaled(4,q)));
       break;
     case 12:
       if (!save(p, 4))
-        p.poison = 6;
+        p.poison = std::max(p.poison,uint32_t(scaled(6,q)));
       break;
     case 13:
-      hurt(p, save(p, 3) ? 4 : 9);
+      hurt(p, scaled(save(p, 3) ? 4 : 9,q));
       break;
     case 14:
       if (!save(p, 4))
-        p.paralyzed = 2;
+        p.paralyzed = std::max(p.paralyzed,uint32_t(scaled(2,q)));
       break;
     case 15:
       if (save(p, 3))
-        hurt(p, 5);
+        hurt(p, scaled(5,q));
       else {
-        hurt(p, 8);
-        p.burning = 2;
+        hurt(p, scaled(8,q));
+        p.burning = std::max(p.burning,uint32_t(scaled(2,q)));
       }
       break;
     }
-  } else if (u == 0)
+}
+bool supply(int id, int target,int q=0) {
+  if ((combat() && (!g.party[actor].hp || g.party[actor].paralyzed)) || id < 0 || id >= ItemCount ||
+      target < 0 || target > 3 || !consumable(id)) {say("Invalid supply or target.");return false;}
+  if(!g.party[target].hp){say("Choose a living companion.");return false;}
+  auto &p = g.party[target];
+  int a = potionIndex(id), u = utility(id);
+  if ((a == 1 || a == 3) && p.mp >= p.maxmp && !unknown(id)){say(!p.maxmp?"%s has no MP pool.":"%s has full mana.",p.name);return false;}
+  if(a>=0){
+    q=pickDose(id,q);int flask=itemId("Empty flask");
+    if(!q)return false;
+    if(!roomFor(flask,1)){say("No room for an empty flask.");return false;}
+    removeDose(id,q);add(flask);applyDraught(id,p,q);
+  }else{
+    if(!take(id))return false;
+    if (id == WildCap) {
+      identify(id);
+      if (save(p, 4)) {heal(p, 6);say("%s eats a healing cap.", p.name);}
+      else {p.poison = 4;say("%s eats a toxic cap.", p.name);}
+      if (combat())finish();return true;
+    }
+  if (u == 0)
     p.paralyzed = 0;
   else if (u == 1)
     p.blind = 0;
@@ -313,17 +340,20 @@ bool supply(int id, int target) {
     p.ward = 4;
   else
     heal(p, 5);
+  }
   say("%s uses %s.", p.name, items[id].name);
+  if(a>=0 && q<4)append(" (%d/4 bottle)",q);
   if (combat())
     finish();
   return true;
 }
-bool toss(int id, int target) {
+bool toss(int id, int target,int q=0) {
   int a = potionIndex(id);
   if (a < 0 || target < 0 || target >= nfoes || foes[target].hp <= 0)
     return false;
   auto &p = g.party[actor];
-  if (!p.hp || p.paralyzed || !take(id))
+  q=pickDose(id,q);
+  if (!p.hp || p.paralyzed || !q || !removeDose(id,q))
     return false;
   auto &f = foes[target];
   if (!hit(attackBase[p.role] + mod(ability(p, 3)) + (p.level - 1) / 2, f.ac))
@@ -331,24 +361,24 @@ bool toss(int id, int target) {
   else {
     bool seen = false;
     if (a == 12 && !poisonProof(f.id) && !savesAgainst(f)) {
-      f.poison = 4;
+      f.poison = std::max(f.poison,scaled(4,q));
       f.poisonSource = 0;
       seen = true;
     }
     if (a == 13) {
-      f.hp -= savesAgainst(f) ? 5 : 11;
+      f.hp -= scaled(savesAgainst(f) ? 5 : 11,q);
       seen = true;
     }
     if (a == 14 && !bindProof(f.id) && !savesAgainst(f)) {
-      f.stun = 2;
+      f.stun = std::max(f.stun,scaled(2,q));
       seen = true;
     }
     if (a == 15) {
-      int d = element(f.id, 2, 8);
+      int d = element(f.id, 2, scaled(8,q));
       if (d) {
         f.hp -= d;
         if (!savesAgainst(f))
-          f.burn = 3;
+          f.burn = std::max(f.burn,scaled(3,q));
         seen = true;
       }
     }

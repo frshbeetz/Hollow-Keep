@@ -186,6 +186,7 @@ constexpr ItemDef items[]={
 {"Lost diadem",10,15,0,54,-1,0,0,-1,2,0,0,0,0,0,0,0},
 {"Heart of the Keep",10,15,0,74,-1,0,0,-1,3,0,0,0,0,0,0,0},
 {"Wild mushroom",3,15,0,4,-1,0,0,-1,-1,0,0,0,0,0,0,0},
+{"Empty flask",3,15,0,2,-1,0,1,-1,-1,0,0,0,0,0,0,0},
 };
 constexpr int ItemCount=sizeof(items)/sizeof(items[0]);
 constexpr const char* monsterNames[]={"Crypt rat","Bone sentinel","Cavern spider","Carrion beetle","Ash moth","Crypt shade","Grave wraith","Dusk imp","Iron revenant","The Hollow Knight","The Nameless Warden","Rust goblin","Mire leech","Ink horror","Thorn husk","Ember hound","Glass basilisk","Depth sentinel","Pike veteran","Banner ghoul","Reed hydra","Drowned cantor","Rune eater","Ink witch","Briar wolf","Root giant","Brass golem","Slag drake","Dream leech","Moon oracle"};

@@ -48,8 +48,12 @@ void buildBag() {
     if (!qty || (unknownOnly && !game.unknown(i)) || (game.combat() && !usableNow(i)))
       return;
     game.displayLabel(i, label, sizeof(label));
-    snprintf(b, sizeof(b), "%s x%lu", label, qty);
-    row(b, i);
+    if(potionIndex(i)>=0){for(int q=4;q>=1;q--){
+      auto count=game.doseCount(i,q);if(!count)continue;
+      if(q==4)snprintf(b,sizeof(b),"%s x%lu",label,(unsigned long)count);
+      else snprintf(b,sizeof(b),"%d/4 %.42s x%lu",q,label,(unsigned long)count);
+      row(b,i,true,-1,q);
+    }}else {snprintf(b, sizeof(b), "%s x%lu", label, qty);row(b,i);}
   };
   int bottles[32] = {};
   for (int i = 0; i < ItemCount; i++) {
@@ -91,6 +95,8 @@ void buildBag() {
         continue;
       if (wand && c.known)
         snprintf(b, sizeof(b), "%s [%d] %u ch", game.copyLabel(k), k + 1, c.charge);
+      else if(c.coatUses)
+        snprintf(b,sizeof(b),"C%u %.38s [%d]",unsigned(c.coatUses),game.copyLabel(k),k+1);
       else
         snprintf(b, sizeof(b), "%s [%d]", game.copyLabel(k), k + 1);
       row(b, c.type, true, k);

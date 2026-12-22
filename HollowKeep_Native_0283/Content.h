@@ -152,7 +152,16 @@ constexpr ArtSeg art28[]={{12,10,88,10},{88,10,88,90},{88,90,12,90},{12,90,12,10
 constexpr ArtSeg machineV[]={{15,5,85,5},{85,5,85,95},{85,95,15,95},{15,95,15,5},{23,15,66,15},{66,15,66,60},{66,60,23,60},{23,60,23,15},{23,37,66,37},{44,15,44,60},{72,23,80,23},{72,32,80,32},{30,75,70,75},{70,75,70,88},{70,88,30,88},{30,88,30,75}};
 constexpr ArtSeg machineS[]={{18,10,75,10},{75,10,85,22},{85,22,85,95},{85,95,18,95},{18,95,18,10},{25,24,77,24},{77,24,77,52},{77,52,25,52},{25,52,25,24},{42,24,42,52},{60,24,60,52},{85,64,95,64},{95,64,95,25},{90,25,100,25},{33,75,70,75},{70,75,70,87},{70,87,33,87},{33,87,33,75}};
 #include "Plates028.h"
+constexpr ArtSeg depleted0[]={{12,8,88,8},{88,8,88,92},{88,92,12,92},{12,92,12,8},{12,36,88,36},{12,64,88,64},{18,36,18,12},{82,36,82,12},{18,64,18,40},{82,64,82,40},{18,88,18,68},{82,88,82,68},{22,64,32,64},{32,64,32,57},{32,57,22,57},{22,57,22,64}};
+constexpr ArtSeg depleted1[]={{10,80,30,86},{30,86,74,86},{74,86,91,78},{15,76,25,72},{25,72,33,77},{33,77,15,76},{44,77,44,66},{44,66,54,64},{54,64,55,77},{55,77,44,77},{68,72,68,65},{68,65,78,65},{78,65,79,72},{79,72,68,72}};
+constexpr ArtSeg depleted2[]={{12,85,20,67},{20,67,33,71},{33,71,41,62},{41,62,50,70},{50,70,64,58},{64,58,70,75},{70,75,82,66},{82,66,92,85},{92,85,12,85},{20,67,29,85},{41,62,37,85},{64,58,59,85},{82,66,77,85}};
+constexpr ArtSeg depleted3[]={{10,38,77,38},{77,38,92,53},{92,53,23,53},{23,53,10,38},{23,53,23,87},{23,87,30,87},{30,87,30,58},{85,53,85,87},{85,87,92,87},{92,87,92,53},{10,38,10,75},{10,75,16,75},{16,75,16,49},{40,43,60,43},{60,43,65,47},{65,47,45,47},{45,47,40,43}};
 constexpr Art artTable[]={
+{"Bookshelf empty",depleted0,sizeof(depleted0)/sizeof(ArtSeg)},
+{"Mushroom picked",depleted1,sizeof(depleted1)/sizeof(ArtSeg)},
+{"Crystal broken",depleted2,sizeof(depleted2)/sizeof(ArtSeg)},
+{"Alchemy empty",depleted3,sizeof(depleted3)/sizeof(ArtSeg)},
+
 {"Mushroom patch",plate028_71,84},
 {"Alchemy table",plate028_72,52},
 {"Crystal formation",plate028_73,27},
@@ -220,13 +229,34 @@ constexpr ArtSeg mapart25[]={{50,5,85,20},{85,20,95,50},{95,50,85,80},{85,80,50,
 constexpr ArtSeg mapart26[]={{10,20,90,20},{90,20,90,80},{90,80,10,80},{10,80,10,20},{20,30,80,70},{80,30,20,70}};
 constexpr ArtSeg mapart27[]={{6,85,25,45},{25,45,40,65},{40,65,60,15},{60,15,78,55},{78,55,94,85},{94,85,6,85}};
 constexpr ArtSeg mapart28[]={{12,10,88,10},{88,10,88,90},{88,90,12,90},{12,90,12,10},{50,10,50,90},{24,45,36,30},{36,30,48,45},{52,55,64,70},{64,70,76,55},{12,90,88,90}};
+constexpr ArtSeg abstractMap0[]={{15,50,30,25},{30,25,70,25},{70,25,85,50},{85,50,15,50},{50,50,50,85}};
+constexpr ArtSeg abstractMap1[]={{35,75,35,55},{35,55,65,55},{65,55,65,75},{20,80,80,80}};
+constexpr ArtSeg abstractMap2[]={{50,5,90,50},{90,50,50,95},{50,95,10,50},{10,50,50,5},{50,5,50,95}};
+constexpr ArtSeg abstractMap3[]={{10,80,35,45},{35,45,50,70},{50,70,65,35},{65,35,90,80},{90,80,10,80}};
+constexpr ArtSeg abstractMap4[]={{35,10,65,10},{42,10,42,40},{42,40,15,80},{15,80,85,80},{85,80,58,40},{58,40,58,10},{30,60,70,60}};
+constexpr ArtSeg abstractMap5[]={{15,50,85,50},{25,50,25,85},{75,50,75,85}};
+constexpr ArtSeg abstractMap6[]={{15,10,85,10},{85,10,85,90},{85,90,15,90},{15,90,15,10},{15,50,85,50},{37,10,37,90},{63,10,63,90}};
+constexpr ArtSeg abstractMap7[]={{15,10,85,10},{85,10,85,90},{85,90,15,90},{15,90,15,10},{15,50,85,50}};
+constexpr ArtSeg abstractMap8[]={{50,5,85,30},{85,30,85,70},{85,70,50,95},{50,95,15,70},{15,70,15,30},{15,30,50,5},{30,65,65,30}};
+constexpr ArtSeg abstractMap9[]={{10,35,90,35},{90,35,72,75},{72,75,28,75},{28,75,10,35}};
+constexpr ArtSeg abstractMap10[]={{15,10,85,10},{85,10,85,90},{85,90,15,90},{15,90,15,10},{30,30,50,70},{50,70,70,30}};
+constexpr ArtSeg abstractMap11[]={{10,20,90,20},{90,20,90,80},{90,80,10,80},{10,80,10,20},{37,20,37,80},{63,20,63,80}};
+constexpr ArtSeg abstractMap12[]={{20,10,80,10},{80,10,80,90},{80,90,20,90},{20,90,20,10},{33,35,67,35},{33,55,67,55},{33,75,55,75}};
+constexpr ArtSeg abstractMap13[]={{50,10,50,90},{15,40,85,40}};
+constexpr ArtSeg abstractMap14[]={{10,35,90,35},{25,35,25,85},{25,85,75,85},{75,85,75,35},{50,5,50,25}};
+constexpr ArtSeg abstractMap15[]={{10,70,90,70},{90,70,70,90},{70,90,30,90},{30,90,10,70},{20,60,50,10},{50,10,80,60},{50,10,50,60}};
 constexpr Art mapartTable[]={
-{"Mushroom patch",plate028_71,84},
-{"Alchemy table",plate028_72,52},
-{"Crystal formation",plate028_73,27},
-{"Enchanted mirror",plate028_74,52},
-{"Offering bowl",plate028_75,24},
- {"Vending Machine",machineV,sizeof(machineV)/sizeof(ArtSeg)},{"Slot Machine",machineS,sizeof(machineS)/sizeof(ArtSeg)},
+{"Bookshelf empty",abstractMap7,sizeof(abstractMap7)/sizeof(ArtSeg)},
+{"Mushroom picked",abstractMap1,sizeof(abstractMap1)/sizeof(ArtSeg)},
+{"Crystal broken",abstractMap3,sizeof(abstractMap3)/sizeof(ArtSeg)},
+{"Alchemy empty",abstractMap5,sizeof(abstractMap5)/sizeof(ArtSeg)},
+
+{"Mushroom patch",abstractMap0,sizeof(abstractMap0)/sizeof(ArtSeg)},
+{"Alchemy table",abstractMap4,sizeof(abstractMap4)/sizeof(ArtSeg)},
+{"Crystal formation",abstractMap2,sizeof(abstractMap2)/sizeof(ArtSeg)},
+{"Enchanted mirror",abstractMap8,sizeof(abstractMap8)/sizeof(ArtSeg)},
+{"Offering bowl",abstractMap9,sizeof(abstractMap9)/sizeof(ArtSeg)},
+ {"Vending Machine",abstractMap10,sizeof(abstractMap10)/sizeof(ArtSeg)},{"Slot Machine",abstractMap11,sizeof(abstractMap11)/sizeof(ArtSeg)},
 {"Chest",mapart0,sizeof(mapart0)/sizeof(ArtSeg)},
 {"Surface",mapart1,sizeof(mapart1)/sizeof(ArtSeg)},
 {"Up",mapart2,sizeof(mapart2)/sizeof(ArtSeg)},
@@ -238,11 +268,11 @@ constexpr Art mapartTable[]={
 {"Lever down",leverMapDown,sizeof(leverMapDown)/sizeof(ArtSeg)},
 {"Lever",mapart8,sizeof(mapart8)/sizeof(ArtSeg)},
 {"Switch",mapart9,sizeof(mapart9)/sizeof(ArtSeg)},
-{"Inscription",mapart10,sizeof(mapart10)/sizeof(ArtSeg)},
+{"Inscription",abstractMap12,sizeof(abstractMap12)/sizeof(ArtSeg)},
 {"Alcove",mapart11,sizeof(mapart11)/sizeof(ArtSeg)},
-{"Shrine",mapart12,sizeof(mapart12)/sizeof(ArtSeg)},
-{"Altar",mapart13,sizeof(mapart13)/sizeof(ArtSeg)},
-{"Fountain",mapart14,sizeof(mapart14)/sizeof(ArtSeg)},
+{"Shrine",abstractMap13,sizeof(abstractMap13)/sizeof(ArtSeg)},
+{"Altar",abstractMap14,sizeof(abstractMap14)/sizeof(ArtSeg)},
+{"Fountain",abstractMap15,sizeof(abstractMap15)/sizeof(ArtSeg)},
 {"Plate",mapart15,sizeof(mapart15)/sizeof(ArtSeg)},
 {"Teleport",mapart16,sizeof(mapart16)/sizeof(ArtSeg)},
 {"Weapon rack",mapart17,sizeof(mapart17)/sizeof(ArtSeg)},
@@ -250,7 +280,7 @@ constexpr Art mapartTable[]={
 {"Skeleton",mapart19,sizeof(mapart19)/sizeof(ArtSeg)},
 {"Statue",mapart20,sizeof(mapart20)/sizeof(ArtSeg)},
 {"Sarcophagus",mapart21,sizeof(mapart21)/sizeof(ArtSeg)},
-{"Bookshelf",mapart22,sizeof(mapart22)/sizeof(ArtSeg)},
+{"Bookshelf",abstractMap6,sizeof(abstractMap6)/sizeof(ArtSeg)},
 {"Brazier",mapart23,sizeof(mapart23)/sizeof(ArtSeg)},
 {"Well",mapart24,sizeof(mapart24)/sizeof(ArtSeg)},
 {"Ritual circle",mapart25,sizeof(mapart25)/sizeof(ArtSeg)},

@@ -22,17 +22,25 @@ struct Column {double depth;int owner;};
 template<class T> struct Span {const T* p;int n;const T* begin()const{return p;}const T* end()const{return p+n;}};
 class Engine {
 public:
- State s; const uint32_t* weights=nullptr; uint32_t depth=0; const char (*generated)[W+1]=nullptr; const Feature* featureData=features; int featureCount=sizeof(features)/sizeof(Feature); bool removed[Floors][H][W]={}; const char* message="The descent begins.";
+ State s; const uint32_t* usedFeatures=nullptr; const bool (*darkTiles)[W]=nullptr; const uint32_t* weights=nullptr; uint32_t depth=0; const char (*generated)[W+1]=nullptr; const Feature* featureData=features; int featureCount=sizeof(features)/sizeof(Feature); bool removed[Floors][H][W]={}; const char* message="The descent begins.";
  Face faces[Width]; int count=0; Column columns[Width];
  Span<Feature> fixtures()const{return {featureData,featureCount};}
  Coord here()const{return {s.l,s.x,s.y};}
  char tile(int x,int y)const{if(!valid({s.l,x,y}))return '#';char t=generated?generated[y][x]:maps[s.l][y][x];if(t=='#'&&x>0&&x<W-1&&y>0&&y<H-1&&s.opened[s.l][y][x])return '.';return t;}
  bool leverSwitched(const Feature& f)const{return valid(f.target)&&s.opened[f.target.l][f.target.y][f.target.x];}
- const char* featureArt(const Feature& f)const{return !strcmp(f.kind,"Lever")&&leverSwitched(f)?"Lever down":f.kind;}
+ const char* featureArt(const Feature& f)const{
+  if(!strcmp(f.kind,"Lever")&&leverSwitched(f))return "Lever down";
+  if(usedFeatures)for(int i=0;i<featureCount;i++)if(&f==featureData+i&&usedFeatures[i]){
+    if(!strcmp(f.kind,"Bookshelf"))return "Bookshelf empty";
+    if(!strcmp(f.kind,"Mushroom patch"))return "Mushroom picked";
+    if(!strcmp(f.kind,"Crystal formation"))return "Crystal broken";
+    if(!strcmp(f.kind,"Alchemy table"))return "Alchemy empty";
+  }return f.kind;
+ }
  bool opened(int x,int y)const{if(!valid({s.l,x,y}))return false;if(!generated)for(unsigned i=0;i<sizeof(plates)/sizeof(*plates);i++)if(eq(plates[i].to,{s.l,x,y}))return eq(plates[i].from,here())||eq(plates[i].to,here())||(weights&&weights[i]);return s.opened[s.l][y][x];}
  bool blocked(int x,int y)const{char t=tile(x,y);return t=='#'||(strchr("+|?r",t)&&!opened(x,y));}
  char wall(int x,int y)const{char t=tile(x,y);if(t=='}'&&(x!=s.x||y!=s.y))return t;if(!blocked(x,y))return 0;return t=='?'&&!s.discovered[s.l][y][x]?'#':t;}
- bool dark()const{if(s.torch||generated)return false;for(auto p:dark_regions)if(p.l==s.l&&s.x>=p.x&&s.y>=p.y)return true;return false;}
+ bool dark()const{if(s.torch)return false;if(generated)return darkTiles&&darkTiles[s.y][s.x];for(auto p:dark_regions)if(p.l==s.l&&s.x>=p.x&&s.y>=p.y)return true;return false;}
  const Feature* fixture(int x,int y,int dir)const{for(const auto& f:fixtures())if(eq(f.at,{s.l,x,y})&&f.face==dir){if(!strcmp(f.kind,"Switch")&&!s.discovered[s.l][f.target.y][f.target.x])continue;return &f;}return nullptr;}
  Vec camera(double x,double y)const{double u=x-s.x,v=y-s.y;return {u*(-dy[s.facing])+v*dx[s.facing],u*dx[s.facing]+v*dy[s.facing]};}
  double ray(double slope)const{

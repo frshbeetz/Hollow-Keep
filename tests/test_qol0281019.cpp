@@ -1,4 +1,4 @@
-#include "../HollowKeep_Native_0281/HollowKeep_Native_0281.ino"
+#include "../HollowKeep_Native_0283/HollowKeep_Native_0283.ino"
 #include <fstream>
 #include <iostream>
 #include <cassert>
@@ -29,7 +29,7 @@ void paint() {
 void checkTitle(const char *label) {
   ui.go(Title);
   ui.build();
-  assert(ui.n == 5 && strstr(ui.rows[1].label, label));
+  assert(ui.n == 6 && strstr(ui.rows[1].label, label));
   for (int i = 0; i < ui.n; i++)
     if (i != 1)
       assert(!strstr(ui.rows[i].label, "Endless Descent"));
@@ -100,7 +100,7 @@ void migration() {
   ui.which = 4;
   paint();
   assert(ui.n == 1 && printed("vanished party"));
-  game.discover("Inscription", stories[StoryCount - 2].body);
+  game.discover("Inscription", stories[23].body);
   ui.build();
   assert(ui.n == 1);
   assert(saveState() && loadState());
@@ -157,7 +157,7 @@ void artAudit() {
     assert(findArt(artTable, sizeof(artTable) / sizeof(Art), a.art) && !strchr(a.body, '{'));
   for (auto &a : stories)
     assert(findArt(artTable, sizeof(artTable) / sizeof(Art), a.art) && a.body[0] && a.body[0] != '{');
-  assert(unique.size() == 181);
+  assert(unique.size() == 182);
   std::cout << unique.size() << " distinct obtainable item plates, " << GuideCount
             << " illustrated guides and " << StoryCount << " narrative entries passed.\n";
 }

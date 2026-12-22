@@ -50,6 +50,7 @@ constexpr uint32_t NoGear = UINT32_MAX;
 #include "Discovery.h"
 struct GameFields {
   bool needsIndex = false;
+  uint32_t legacyDepthBoundary=0; // zero: pre-282 record; otherwise old floor count + 1
   uint64_t recencyDomain = 0, recency = 0, origin = 0;
   uint16_t knowledge = 0;
   uint8_t appearance[16] = {};
@@ -71,6 +72,7 @@ struct GameFields {
   uint32_t inventory[ItemCount] = {}, pawn[ItemCount] = {}, defeated[EncounterCount] = {},
            chest[ChestCount] = {}, found[ItemCount] = {}, monsters[30] = {}, used[FeatureCount] = {},
            unknown[ItemCount] = {}, charges[ItemCount] = {}, lore[FeatureCount] = {};
+  uint32_t partial[16][3] = {}; // counts of bottles with 1, 2, 3 quarters
   uint64_t guidesSeen = 0, storiesSeen = 0;
   DraftFloor draft;
   uint32_t plateWeights[3] = {}, plateCopies[3] = {};
@@ -127,7 +129,7 @@ public:
   bool enemyFirst = false, parry[4] = {}, extra[4] = {};
   Coord retreat = {-1, -1, -1};
   explicit Game(Engine &engine) : e(engine) {
-    e.weights = g.plateWeights;
+    e.weights = g.plateWeights; e.usedFeatures=g.used;
     reset();
   }
   void say(const char *fmt, ...) {
@@ -450,6 +452,7 @@ public:
   }
 #include "Treasures.h"
   void describeItem(int id, char *out, size_t n) const {
+    if(id==itemId("Empty flask")){snprintf(out,n,"Bottle a magical fountain. Recovered when a potion is drained.");return;}
     if (id == WildCap) {
       snprintf(out, n, "Eat: pass a Constitution save to heal 6 HP. Failure causes poison.");
       return;
@@ -470,7 +473,7 @@ public:
                : d.magic  ? " magical"
                           : "");
     else if (d.potion >= 0)
-      snprintf(out, n, "%s", potionText[d.potion]);
+      snprintf(out, n, "%s%s", potionText[d.potion], d.potion>=12?" Coat: 1/4 bottle, 6 uses.":"");
     else if (d.kind == 10)
       snprintf(out, n,
                "A relic worth %u G to Osric. Sacrifice at an offering bowl for protection and mana.",
@@ -533,8 +536,26 @@ public:
       }
     return n;
   }
+  uint32_t doseCount(int id, int q=4) const {
+    if(id<0 || id>=ItemCount || q<1 || q>4) return 0;
+    int a=potionIndex(id);
+    if(a<0) return q==4?g.inventory[id]:0;
+    auto &b=g.partial[a];
+    return q<4?b[q-1]:g.inventory[id]-b[0]-b[1]-b[2];
+  }
+  int pickDose(int id,int q=0) const {
+    if(q) return doseCount(id,q)?q:0;
+    for(int i=1;i<=4;i++) if(doseCount(id,i)) return i;
+    return 0;
+  }
+  bool removeDose(int id,int q) {
+    int a=potionIndex(id);
+    if(a<0 || !doseCount(id,q)) return false;
+    if(q<4) --g.partial[a][q-1];
+    --g.inventory[id]; return true;
+  }
   bool take(int id) {
-    if (id < 0 || id >= ItemCount || !g.inventory[id])
+    if (id < 0 || id >= ItemCount || !doseCount(id))
       return false;
     if (tracked(id)) {
       int k = copyIndex(id);
@@ -994,11 +1015,14 @@ public:
       return false;
     auto &p = g.party[actor];
     auto &f = foes[target];
+    auto *coated=p.copies[0]? &g.copies[p.copies[0]-1]:nullptr;
+    int prior=coated?coated->coatUses:0;
     int dmg = strike(p, f);
     bool again = f.hp > 0 && proc(p, 12);
     if (again)
       dmg += strike(p, f);
     say("%s %s for %d damage.", p.name, again ? "strikes twice" : dmg ? "hits" : "misses", dmg);
+    if(coated && prior!=coated->coatUses) append(" Coating: %u left.",unsigned(coated->coatUses));
     finish();
     return true;
   }
@@ -1097,6 +1121,8 @@ public:
         return false;
       }
     }
+    Member before=a;
+    Foe prior[8]={}; for(int i=0;i<nfoes;i++)prior[i]=foes[i];
     if (scroll >= 0) {
       if (items[scroll].kind == 8)
         chargeBy(scroll, -1);
@@ -1114,26 +1140,29 @@ public:
                                           : -1,
                       std::max(1, n + b + (e.depth ? 2 * std::max(0, int(p.level) - 4) : 0)));
     };
+    int resisted=0,immune=0;
     if (foe) {
       auto &f = foes[target];
       int d = s == 2 ? 11 : s == 25 ? 10 : s == 5 ? 5 : s == 0 ? 7 : 6;
       if (s == 25 && undead(f.id))
         d += 4;
       if (s == 19) {
-        if (boss(f.id) || resist(f))
-          damage(f, 12);
+        if (boss(f.id) || resist(f)){
+          resisted++;damage(f, 12);
+        }
         else
           f.hp = 0;
       } else if (s == 20) {
-        if (!f.polymorphed && f.id != 10 && f.id != 17 && !resist(f)) {
+        if(f.id==10||f.id==17)immune++;
+        else if(!f.polymorphed && resist(f))resisted++;
+        else if (!f.polymorphed) {
           f.polymorphed = true;
           f.hp = std::max(1, f.hp / 2);
           f.hd = std::max(1, f.hd / 2);
           f.ac = std::max(8, f.ac - 3);
         }
       } else if (s == 32) {
-        if (!bindProof(f.id) && !resist(f))
-          f.stun = 3;
+        if(bindProof(f.id))immune++;else if(resist(f))resisted++;else f.stun=3;
       } else if (s == 34)
         f.silence = 4;
       else {
@@ -1154,22 +1183,20 @@ public:
             f.slow = 3;
           continue;
         }
-        if (s == 30 && !undead(f.id))
-          continue;
-        if (s == 4 && f.hd > 4)
-          continue;
-        if (resist(f))
-          continue;
+        if (s == 30 && !undead(f.id)){immune++;continue;}
+        if (s == 4 && f.hd > 4){immune++;continue;}
+        if (resist(f)){resisted++;continue;}
         if (s == 17)
           f.confuse = 2;
         else if (s == 30 && f.hd <= 3)
           f.hp = 0;
         else if (!bindProof(f.id))
           f.stun = 2;
+        else immune++;
       }
     } else if (s == 22) {
       identify(target);
-      say("Identified: %s.", items[target].name);
+      say("%s casts %s. Revealed: %s.",p.name,n,items[target].name);
       return true;
     } else if (s == 21) {
       chargeBy(target, 2);
@@ -1181,7 +1208,7 @@ public:
       for (auto &c : g.copies)
         if (c.where == 1 && !c.known)
           count++;
-      say("%d unidentified items.", count);
+      say("%s casts %s. %d unidentified items.",p.name,n,count);
       return true;
     } else if (s == 18) {
       e.s.l = 0;
@@ -1226,9 +1253,66 @@ public:
       a.ward = 6;
     else if (s == 28)
       a.protection = 5;
-    say("%s casts %s.", p.name, n);
-    if (combat())
+    if(foe){
+      auto &f=foes[target];auto &old=prior[target];
+      say("%s casts %s on %s.",p.name,n,monsterNames[f.id]);
+      int hit=std::max(0,old.hp-std::max(0,f.hp));
+      if(hit)append(" %d damage.",hit);
+      if(f.hp<=0)append(" Foe falls.");
+      else {
+        bool effect=hit;
+        if(f.polymorphed!=old.polymorphed){append(" Form twists.");effect=true;}
+        if(f.stun!=old.stun){append(" Bound.");effect=true;}
+        if(f.silence!=old.silence){append(" Silenced.");effect=true;}
+        if(f.burn!=old.burn){append(" Ignites.");effect=true;}
+        if(f.slow!=old.slow){append(" Slowed.");effect=true;}
+        if(resisted)append(s==19?" Resists death.":" Resisted.");
+        else if(immune||(!hit&&(s==0||s==1||s==2)))append(" Immune.");
+        else if(!effect)append(" No effect.");
+      }
+    }else if(group){
+      int damageDone=0,affected=0,fallen=0;
+      for(int i=0;i<nfoes;i++)if(prior[i].hp>0){
+        auto &f=foes[i];auto &old=prior[i];int hit=std::max(0,old.hp-std::max(0,f.hp));
+        damageDone+=hit;fallen+=f.hp<=0;
+        if(hit||f.stun!=old.stun||f.slow!=old.slow||f.confuse!=old.confuse)affected++;
+      }
+      say("%s casts %s. %d/%d foes affected.",p.name,n,affected,nfoes);
+      if(damageDone)append(" %d damage.",damageDone);
+      if(fallen)append(" %d fall.",fallen);
+      if(resisted)append(" %d resist.",resisted);
+      if(immune)append(" %d immune.",immune);
+      if(!affected&&!resisted&&!immune)append(" No effect.");
+    }else if(s==27||s==35){
+      say("%s casts %s. The living party receives %s.",p.name,n,s==35?"prayer":"a blessing");
+    }else if(s==6||s==31) say("%s casts %s. Radiance illuminates the halls.",p.name,n);
+    else if(s==18) say("%s casts %s. The party returns to the entrance.",p.name,n);
+    else if(s==10) say("%s casts %s. The lock opens.",p.name,n);
+    else if(s==21) say("%s casts %s. %s gains charges.",p.name,n,items[target].name);
+    else {
+      say("%s casts %s on %s.",p.name,n,a.name);
+      size_t initial=strlen(msg);
+      if(s==37)append(" Life returns (%lu HP).",(unsigned long)a.hp);
+      else if(a.hp>before.hp)append(" Heals %lu HP.",(unsigned long)(a.hp-before.hp));
+      if(before.poison&&!a.poison)append(" Poison purged.");
+      if(before.paralyzed&&!a.paralyzed)append(" Paralysis lifted.");
+      if(before.blind&&!a.blind)append(" Sight restored.");
+      if(before.curse&&!a.curse)append(" Curse lifted.");
+      if(before.burning&&!a.burning)append(" Flames quenched.");
+      if(s==15 && (before.ward||before.bless||before.haste||before.veil||before.mirror||before.shield||before.prayer||before.protection||before.ice||before.acid||before.water||before.healing))append(" Magic dispelled.");
+      if(s==8&&a.shield!=before.shield)append(" Shield of force.");
+      if((s==11||s==36)&&a.veil!=before.veil)append(" Hidden from foes.");
+      if(s==12&&a.mirror!=before.mirror)append(" Mirror ward.");
+      if(s==14&&a.haste!=before.haste)append(" Quickened.");
+      if(s==3&&a.ward!=before.ward)append(" Divine ward.");
+      if(s==28&&a.protection!=before.protection)append(" Protected.");
+      if(strlen(msg)==initial)append(" No effect.");
+    }
+    if (combat()){
+      char result[200];snprintf(result,sizeof(result),"%s",msg);
       finish();
+      if(strncmp(msg,result,strlen(result))!=0){char end[240];snprintf(end,sizeof(end),"%s",msg);say("%s %s",result,end);}
+    }
     return true;
   }
   bool study(int id, int who) {
@@ -1567,6 +1651,26 @@ public:
       if (g.discoveries & (1u << i))
         discover(extras[i]);
   }
+  int fountainPotion(int id) const {
+    // Stable across floor visits and saves, independent of combat RNG.
+    uint64_t h=g.origin ^ (uint64_t(e.depth?e.depth:e.s.l+1)*0x9e3779b97f4a7c15ULL) ^ (uint64_t(id+1)*0xbf58476d1ce4e5b9ULL);
+    h ^= h>>30; h*=0xbf58476d1ce4e5b9ULL; h^=h>>27; h*=0x94d049bb133111ebULL; h^=h>>31;
+    const int pool[]={0,9,10,8,13,12};
+    int a=pool[h%6]; for(int i=0;i<ItemCount;i++) if(potionIndex(i)==a) return i;
+    return -1;
+  }
+  bool fountainReady(int id) const {
+    return !g.town && !combat() && id>=0 && id<e.featureCount && !strcmp(e.featureData[id].kind,"Fountain") && eq(e.featureData[id].at,e.here()) && !g.used[id];
+  }
+  bool bottleFountain(int id) {
+    if(!fountainReady(id)){say("The fountain is exhausted or out of reach.");return false;}
+    int flask=itemId("Empty flask"), potion=fountainPotion(id);
+    if(!g.inventory[flask]){say("No empty flask.");return false;}
+    if(!add(potion)){say("Pack full. The fountain remains untouched.");return false;}
+    take(flask); g.used[id]=g.lore[id]=1; discover("Fountain");
+    char label[62];displayLabel(potion,label,sizeof(label));
+    say("Bottled %s.",label);return true;
+  }
   void fixture(int id, int target = -1) {
     if (id < 0 || id >= e.featureCount)
       return;
@@ -1600,7 +1704,13 @@ public:
       say("The brazier throws light into the dark.");
       return;
     }
-    if (!strcmp(k, "Alcove") || !strcmp(k, "Shrine") || !strcmp(k, "Fountain") || f.text[0] == '{') {
+    if(!strcmp(k,"Fountain")){
+      if(!fountainReady(id) || target<0 || target>=4 || !g.party[target].hp){say("Choose a living companion at the fountain.");return;}
+      int potion=fountainPotion(id);
+      applyDraught(potion,g.party[target],4);g.used[id]=1;
+      say("%s drinks %s.",g.party[target].name,items[potion].name);return;
+    }
+    if (!strcmp(k, "Alcove") || !strcmp(k, "Shrine") || f.text[0] == '{') {
       if (f.text[0] == '{')
         for (int j = 0; j < ItemCount; j++) {
           char key[85];
@@ -1640,38 +1750,9 @@ public:
         for (auto &p : g.party)
           if (p.hp) {
             heal(p, 4);
-            p.poison = p.paralyzed = 0;
+            p.poison = p.paralyzed = p.blind = 0;
           }
-        say("A blessing heals and purifies the party.");
-      } else if (!strcmp(k, "Fountain")) {
-        for (int i = 0; i < 4; i++) {
-          auto &p = g.party[i];
-          if (!p.hp || (target >= 0 && target != i))
-            continue;
-          int r = roll(6);
-          if (r == 1) {
-            heal(p, 4);
-            say("%s drinks healing water.", p.name);
-          } else if (r == 2) {
-            p.ward = 6;
-            say("%s feels protected.", p.name);
-          } else if (r == 3) {
-            p.haste = 6;
-            say("%s feels swift.", p.name);
-          } else if (r == 4) {
-            p.shield = 6;
-            say("%s feels an icy ward.", p.name);
-          } else if (r == 5) {
-            if (!save(p, 2))
-              hurt(p, 4);
-            say("%s drinks acidic water.", p.name);
-          } else {
-            if (!save(p, 2))
-              p.poison = 6;
-            say("%s drinks bitter water.", p.name);
-          }
-          break;
-        }
+        say("The shrine heals wounds and lifts poison, paralysis and blindness.");
       } else {
         int found = 0;
         for (int i = 0; i < ItemCount; i++)

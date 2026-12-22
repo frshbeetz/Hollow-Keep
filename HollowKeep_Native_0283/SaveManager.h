@@ -117,7 +117,7 @@ static bool createManaged(bool card,int mode,const char* name,bool importing=fal
  resetRuntime();if(importing){activeSD=source;bool ok=loadState();activeSD=0;if(!ok||!runtime().game.g.won||!runtime().game.g.town){resetRuntime();return false;}}
  if(!reserveManagedDestination(dst)){resetRuntime();return false;}
  activeSD=dst;seq=0;activeSlot=-1;auto& g=runtime().game.g;g.rng=idRandom();if(!g.rng)g.rng=1;
- if(mode){if(!runtime().game.importGear()){activeSD=0;resetRuntime();return false;}runtime().endless.furthest=runtime().endless.unlocked=1;runtime().endless.prepare(runtime().ui.worldSeed?runtime().ui.worldSeed:runtime().game.roll(99999999),1);runtime().endless.freshFloor(runtime().game);g.won=0;}
+ if(mode){if(!runtime().game.importGear()){activeSD=0;resetRuntime();return false;}runtime().endless.furthest=runtime().endless.unlocked=1;g.legacyDepthBoundary=1;runtime().endless.prepare(runtime().ui.worldSeed?runtime().ui.worldSeed:runtime().game.roll(99999999),1,true);runtime().endless.freshFloor(runtime().game);g.won=0;}
  g.town=1;bool ok=saveState();activeSD=0;ManagedProbe p;if(!ok||!managerProbe(dst,mode,p)||!renameManaged(dst,mode,name)||!writeManagedID(dst,mode,newManagedID())){resetRuntime();return false;}
  activeSD=dst;File f=expeditionOpen("/ready","w");uint8_t m=mode;ok=f&&f.write(&m,1)==1;f.flush();f.close();activeSD=0;if(!ok||managerMode(dst)!=mode){resetRuntime();return false;}return loadManaged(dst,mode);
 }

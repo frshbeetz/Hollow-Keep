@@ -10,7 +10,9 @@ struct EndlessWorld {
   int environment = 0;
   int fn = 0, en = 0, cn = 0;
   char title[48];
-  void prepare(uint32_t sd, uint32_t d) {
+  bool darkMask[H][W]={};
+  void prepare(uint32_t sd, uint32_t d, bool revised=false) {
+    memset(darkMask,0,sizeof(darkMask));
     seed = sd;
     depth = d;
     generateDraft(floor, sd, d);
@@ -132,11 +134,77 @@ struct EndlessWorld {
       int j = (first + i) % 5;
       feature(place(), extras[j], extraInfo[j]);
     }
+    if(revised) refine(sd,d,theme);
+  }
+  void refine(uint32_t sd,uint32_t d,int theme){
+    DraftRng r{(sd ^ (d*0x9e3779b9u) ^ 0x282abcedu)|1u};
+    Feature original[24];ChestDef oldLoot[3];
+    memcpy(original,fixtures,fn*sizeof(Feature));memcpy(oldLoot,loot,sizeof(oldLoot));
+    int oldFn=fn;fn=2;cn=0;
+    auto position=[&](){
+      int start=r.choose(W*H);
+      for(int k=0;k<W*H;k++){
+        int i=(start+k)%(W*H),x=i%W,y=i/W;
+        if(!floor.interior(x,y)||floor.cells[y][x]!='.')continue;
+        bool legal=true;
+        for(int j=0;j<fn;j++)if(abs(x-fixtures[j].at.x)<=1&&abs(y-fixtures[j].at.y)<=1)legal=false;
+        for(int j=0;j<en;j++)if(x==foes[j].at.x&&y==foes[j].at.y)legal=false;
+        if(legal)return Coord{0,x,y};
+      }
+      return Coord{-1,-1,-1};
+    };
+    auto add=[&](Feature f){Coord c=position();if(c.l<0)return false;f.at=c;fixtures[fn++]=f;return true;};
+    // Place mandatory linked fixtures first. If space runs out, open the optional gate;
+    // the sentinel remains required and can use its original reachable tile.
+    for(int i=2;i<oldFn;i++){
+      auto f=original[i];
+      if(!strcmp(f.kind,"Lever")){
+        if(!add(f))floor.cells[f.target.y][f.target.x]='.';
+      }else if(!strcmp(f.kind,"Statue")){
+        if(add(f))foes[en-1].at=fixtures[fn-1].at;
+        else fixtures[fn++]=f;
+      }
+    }
+    int ch=0;
+    for(int i=2;i<oldFn;i++){
+      auto f=original[i];const char* k=f.kind;
+      if(!strcmp(k,"Lever")||!strcmp(k,"Statue"))continue;
+      if(!strcmp(k,"Chest")){
+        auto a=oldLoot[ch++];
+        if((ch==1||r.choose(100)<55)&&add(f)){a.at=fixtures[fn-1].at;loot[cn++]=a;}
+        continue;
+      }
+      int chance=!strcmp(k,"Altar")?23:!strcmp(k,"Inscription")?80:
+        !strcmp(k,"Shrine")?55:!strcmp(k,"Fountain")?55:!strcmp(k,"Alcove")?65:65;
+      if(r.choose(100)>=chance)continue;
+      if(!strcmp(k,"Inscription"))f.text=stories[EndlessStoryStart+theme*3+r.choose(3)].body;
+      add(f);
+    }
+    if(r.choose(100)<(theme==2?65:20)){
+      const char* stock[]={"{\"Torch\": 2, \"Ward scroll\": 1}","{\"Restore book\": 1}","{\"Arc lightning scroll\": 2}"};
+      add({{0,0,0},-1,"Bookshelf",stock[r.choose(3)],{-1,-1,-1}});
+    }
+    // A connected patch grown from a walkable cell; leave the entrance and exit lit.
+    if(r.choose(100)<45){
+      Coord start=position();
+      if(start.l>=0){
+        int queue[H*W],a=0,b=0;queue[b++]=start.y*W+start.x;darkMask[start.y][start.x]=true;
+        int limit=8+r.choose(15);
+        while(a<b&&b<limit){int pos=queue[a++],x=pos%W,y=pos/W;
+          for(int j=0;j<4&&b<limit;j++){int xx=x+dx[j],yy=y+dy[j];
+            if(!floor.interior(xx,yy)||floor.cells[yy][xx]!='.'||darkMask[yy][xx])continue;
+            if((xx==floor.entranceX&&yy==floor.entranceY)||(xx==floor.exitX&&yy==floor.exitY))continue;
+            darkMask[yy][xx]=true;queue[b++]=yy*W+xx;
+          }
+        }
+      }
+    }
   }
   void bind(Game &g) {
     g.environment = environment;
     g.e.depth = depth;
     g.e.generated = floor.cells;
+    g.e.darkTiles=darkMask;
     g.e.featureData = fixtures;
     g.e.featureCount = fn;
     g.encounterData = foes;
@@ -148,6 +216,7 @@ struct EndlessWorld {
     g.environment = 0;
     g.e.depth = 0;
     g.e.generated = nullptr;
+    g.e.darkTiles=nullptr;
     g.e.featureData = features;
     g.e.featureCount = FeatureCount;
     g.encounterData = encounters;
