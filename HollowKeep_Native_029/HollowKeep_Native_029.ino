@@ -20,6 +20,7 @@ GxEPD2_BW<HKRefreshPanel, HKRefreshPanel::HEIGHT> display(HKRefreshPanel(45, 46,
 using namespace hk;
 #include "RuntimeMemory.h"
 #include "Recency.h"
+#include "AudioRuntime.h"
 #ifndef ARDUINO_ARCH_ESP32
 // Host tests use the same allocated objects through these aliases.
 static Engine &engine = runtime().engine;
@@ -38,7 +39,23 @@ static auto &checkedDraft = workspace().checkedDraft;
 ControllerPtr pad = nullptr;
 static PhysicalController physical;
 static BatteryMonitor battery;
+static AudioRuntime gameAudio;
+static uint32_t emittedSounds=0;static AudioPrefs persistedAudio, sentAudio;
+static AudioPlace sentPlace=AudioPlace::Silent;
+static bool audioStarted=false;
+static void routeSound(SoundEvent e){++emittedSounds;gameAudio.post(e);}
+
 bool armed = false, mapView = false, powered = false, fsReady = false, dirty = false, gameLoaded = false;
+static AudioPlace currentAudioPlace(){
+  if(!gameLoaded)return AudioPlace::Title;
+  if(runtime().game.combat())return AudioPlace::Combat;
+  if(!runtime().game.alive())return AudioPlace::Silent;
+  return runtime().game.g.town?AudioPlace::Town:AudioPlace::Dungeon;
+}
+static void syncAudio(){
+  auto p=runtime().ui.audioPrefs;auto place=currentAudioPlace();
+  if(!p.equals(sentAudio)||place!=sentPlace){sentAudio=p;sentPlace=place;gameAudio.update(p,place);}
+}
 uint32_t seq = 0;
 int activeSlot = -1;
 unsigned partialCount = 0;
@@ -868,6 +885,7 @@ void travelAction(int req) {
     runtime().game.say("Cannot archive this depth. Resolve storage before travel.");
     return;
   }
+  sound(req==3||req==4?SoundEvent::Lift:SoundEvent::Stairs);
   runtime().endless.furthest = std::max(runtime().endless.furthest, d);
   runtime().endless.prepare(runtime().endless.seed, d,d>=runtime().game.g.legacyDepthBoundary && runtime().game.g.legacyDepthBoundary!=0);
   runtime().endless.freshFloor(runtime().game, req == -1);
@@ -1103,6 +1121,8 @@ const char *screenTitle() {
     return "Party ledger";
   case MemberMenu:
     return runtime().game.g.party[runtime().ui.focus].name;
+  case AudioOptions:
+    return "Audio Settings";
   case StorageMenu:
     return "System";
   case CardMenu:
@@ -1293,6 +1313,7 @@ void serialMemory() {
       (unsigned long)r.gameBytes, r.blocks, r.failures);
   Serial.printf("Application flash used=%lu capacity=%lu bytes\n", (unsigned long)r.appUsed,
                 (unsigned long)r.appCapacity);
+  gameAudio.report();
 }
 void memoryBar(int y, const char *name, size_t used, size_t total) {
   char b[66];
@@ -1491,6 +1512,15 @@ void menuScene() {
     memoryScene();
     return;
   }
+  if(runtime().ui.view==AudioOptions){
+    auto& u=runtime().ui;u.build();
+    for(int i=0;i<u.n;i++){
+      auto& row=u.rows[i];menuItem(9,42+i*29,382,25,row,u.selected==i);
+    }
+    textAt(9,263,"Left/Right adjusts   A changes/toggles");
+    textAt(9,279,"B Done / save device settings");
+    return;
+  }
   char b[70];
   snprintf(b, sizeof(b), "%lu G + %lu loot", (unsigned long)runtime().game.g.gold,
            (unsigned long)runtime().game.g.treasure);
@@ -1499,8 +1529,9 @@ void menuScene() {
       runtime().ui.view == IdentifyShop || runtime().ui.view == TempleMenu ||
       runtime().ui.view == ShopMenu || runtime().ui.view == Temple)
     textAt(285, 9, b);
-  if (runtime().ui.view == Title)
-    textAt(315, 10, "v0.2.8.3");
+  if (runtime().ui.view == Title){
+    textAt(315, 10, "v0.2.9");textAt(183,22,"The Dungeon Has A Voice");
+  }
   if (runtime().ui.view == Town && runtime().engine.depth) {
     snprintf(b, sizeof(b), "Endless / seed %lu", (unsigned long)runtime().endless.seed);
     textAt(170, 21, b);
@@ -2178,7 +2209,7 @@ void refreshWindow(bool full, int x, int y, int w, int h) {
                runtime().ui.view != DraftEdit && runtime().ui.view != DraftPlay &&
                runtime().ui.view != Ledger && runtime().ui.view != PortraitPick &&
                runtime().ui.view != SeedEdit && runtime().ui.view != CodexDetail &&
-               runtime().ui.view != MemoryStatus && runtime().ui.view != Farewell && runtime().ui.view != Spinning;
+               runtime().ui.view != MemoryStatus && runtime().ui.view != AudioOptions && runtime().ui.view != Farewell && runtime().ui.view != Spinning;
   busyArmed = false;
   pollPhysical(true, true);
   physical.gate.blockHeld();
@@ -2234,7 +2265,16 @@ void action(char c) {
   int oldFloor = runtime().engine.s.l, oldSelected = runtime().ui.selected;
   bool wasTown = runtime().game.g.town, wasCombat = runtime().game.combat();
   uint32_t oldGold = runtime().game.g.gold;
+  uint32_t oldSounds=emittedSounds;
+  int oldFocus=runtime().ui.focus,oldTab=runtime().ui.ledgerTab;
+  AudioPrefs oldAudio=runtime().ui.audioPrefs;
   runtime().ui.action(c);
+  if(before==AudioOptions&&runtime().ui.view!=AudioOptions&&!runtime().ui.audioPrefs.equals(persistedAudio)){
+    if(writeAudioPrefs(runtime().ui.audioPrefs))persistedAudio=runtime().ui.audioPrefs;
+    else runtime().game.say("Audio preferences could not be saved.");
+  }
+  syncAudio();
+  if(before==AudioOptions&&runtime().ui.view==AudioOptions&&!oldAudio.equals(runtime().ui.audioPrefs))sound(SoundEvent::Confirm);
   if(runtime().ui.shutdownRequest){
     runtime().ui.shutdownRequest=false;
     if(gameLoaded && !saveState()){
@@ -2243,6 +2283,7 @@ void action(char c) {
     }
     if(draftPending && !writeDraft()){runtime().game.say("Shutdown cancelled: draft save failed.");refresh(false);return;}
     draftPending=false;
+    gameAudio.shutdown();soundSink()=nullptr;
     if(sdReady)SD.end();
     if(fsReady)LittleFS.end();
     sdReady=fsReady=false;gameLoaded=dirty=false;
@@ -2253,11 +2294,13 @@ void action(char c) {
   if(runtime().ui.spinRequest){
     runtime().ui.spinRequest=false;
     if(runtime().game.gamble()){
+      sound(SoundEvent::Spin);
       runtime().ui.go(Spinning);refresh(false);
       delay(950);navCount=0;
       while(Serial.available())Serial.read();
       physical.gate.blockHeld();armed=false;
       runtime().ui.go(Slots);
+      sound(runtime().game.g.gold>oldGold?SoundEvent::SpinWin:SoundEvent::SpinLoss);
     }
   }
   if (!runtime().game.g.town && wasTown)
@@ -2318,10 +2361,16 @@ void action(char c) {
     if (gameLoaded && saveState())
       runtime().engine.message = "Expedition saved.";
   }
+  syncAudio();
+  bool changed=before!=runtime().ui.view||oldSelected!=runtime().ui.selected||oldFocus!=runtime().ui.focus||oldTab!=runtime().ui.ledgerTab;
+  if(emittedSounds==oldSounds&&changed&&before!=Explore){
+    if(c=='w'||c=='s'||c=='l'||c=='r')sound(SoundEvent::Navigate);
+    else if(c=='a'||c=='b'||c=='j'||c=='u')sound(SoundEvent::Confirm);
+  }
   bool nav = before == runtime().ui.view && before != Explore && before != CreateName &&
              before != SaveName && before != SaveManager && before != DraftArchive && before != Guild &&
              before != DraftEdit && before != DraftPlay && before != Ledger && before != PortraitPick &&
-             before != SeedEdit && before != CodexDetail && (c == 'w' || c == 's' || c == 'l' || c == 'r');
+             before != SeedEdit && before != CodexDetail && before != AudioOptions && (c == 'w' || c == 's' || c == 'l' || c == 'r');
   if (nav && !full) {
     if (oldSelected == runtime().ui.selected && before != Inventory)
       return;
@@ -2336,7 +2385,7 @@ void action(char c) {
 void setup() {
   Serial.begin(115200);
   delay(1500);
-  Serial.println("Hollow Keep Native 0.2.8.3 - Treasures & Terrors");
+  Serial.println("Hollow Keep Native 0.2.9 - The Dungeon Has A Voice");
   memoryReady = initializeGameMemory();
   if (!memoryReady) {
     Serial.println(
@@ -2375,6 +2424,11 @@ void setup() {
   refresh(true);
   BP32.setup(&connected, &disconnected);
   BP32.enableNewBluetoothConnections(true);
+  readAudioPrefs(runtime().ui.audioPrefs);persistedAudio=sentAudio=runtime().ui.audioPrefs;
+  sentPlace=currentAudioPlace();
+  audioStarted=gameAudio.begin(sentAudio,sentPlace);
+  if(audioStarted)soundSink()=routeSound;
+  else Serial.println("Audio unavailable; continuing silently.");
   serialMemory();
   display.epd2.setBusyCallback(duringBusy, nullptr);
   Serial.println("w/s move, l/r turn, q/e strafe, a confirm, b back, x search, t torch, m map, z rest, u "
@@ -2401,6 +2455,7 @@ void loop() {
     navCount = 0;
     armed = false;
     if (old != runtime().ui.selected || runtime().ui.view == Inventory) {
+      if(old!=runtime().ui.selected)sound(SoundEvent::Navigate);
       auto w = menuWindow(old, runtime().ui.selected);
       refreshWindow(false, w.x, w.y, w.w, w.h);
     }

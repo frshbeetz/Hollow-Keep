@@ -38,7 +38,7 @@ bool unbind(int f, int k) {
     return false;
   g.copies[k].unbound = 1;
   g.used[f] = 1;
-  say("Binding lifted. The curse remains.");
+  say("Binding lifted. The curse remains.");sound(SoundEvent::Consecrate);
   return true;
 }
 bool bound(const Member &p, int slot, int id) const {
@@ -70,7 +70,7 @@ bool consecrate(int f, int k, int choice, const char *name) {
   if (name[0])
     strcpy(c.name, name);
   g.used[f] = 1;
-  say("%s receives %s.", c.name[0] ? c.name : items[c.type].name, blessings[b]);
+  say("%s receives %s.", c.name[0] ? c.name : items[c.type].name, blessings[b]);sound(SoundEvent::Consecrate);
   return true;
 }
 const char *copyLabel(int k) const {
@@ -247,7 +247,7 @@ bool coatWeapon(int id,int k,int q=0) {
   removeDose(id,q);
   if(q>1){++g.inventory[id];++g.partial[a][q-2];}else add(flask);
   auto &c=g.copies[k];c.coating=a+1;c.coatUses=6;
-  say("%s coated: 6 %s.",copyLabel(k),items[c.type].reach==2?"shots":"hits");
+  say("%s coated: 6 %s.",copyLabel(k),items[c.type].reach==2?"shots":"hits");sound(SoundEvent::Potion);
   if(combat())finish();return true;
 }
 void applyDraught(int id,Member &p,int q){
@@ -341,7 +341,7 @@ bool supply(int id, int target,int q=0) {
   else
     heal(p, 5);
   }
-  say("%s uses %s.", p.name, items[id].name);
+  say("%s uses %s.", p.name, items[id].name);sound(SoundEvent::Potion);
   if(a>=0 && q<4)append(" (%d/4 bottle)",q);
   if (combat())
     finish();
@@ -418,7 +418,7 @@ void extraAction(int id, int x, int target) {
       say("Pack full. Leave the cap growing.");
       return;
     }
-    say("Picked: %s.", itemLabel(WildCap));
+    say("Picked: %s.", itemLabel(WildCap));sound(SoundEvent::Harvest);
   }
   if (x == 1 || x == 2) {
     if (x == 2 && roll(2) == 1) {
@@ -461,4 +461,5 @@ void extraAction(int id, int x, int target) {
     say("Your gift returns as mana and protection.");
   }
   g.used[id] = 1;
+  if(x==1)sound(SoundEvent::Chest);else if(x==2)sound(SoundEvent::Crystal);else if(x>=3)sound(SoundEvent::Divine);
 }

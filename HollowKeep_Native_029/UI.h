@@ -77,7 +77,7 @@ enum Screen {
   RitualBlessing,
   RitualName,
   RitualConfirm,
-  WeaponInfo, SellConfirm, ShutdownConfirm, Farewell, Spinning, CoatWeapon, CoatConfirm, FountainConfirm
+  WeaponInfo, SellConfirm, ShutdownConfirm, Farewell, Spinning, CoatWeapon, CoatConfirm, FountainConfirm, AudioOptions
 };
 struct MenuRow {
   char label[62];
@@ -91,6 +91,7 @@ public:
   Game &game;
   Engine &e;
   Screen view = Town, returnTo = Explore;
+  AudioPrefs audioPrefs; Screen audioOrigin=StorageMenu;
   int selected = 0, n = 0, focus = 0, operation = 0, source = -1, which = -1, who = 0, spell = -1,
       scroll = -1;
   struct MenuRows {
@@ -149,6 +150,7 @@ public:
     case Title:
     case ShutdownConfirm:
     case Farewell:
+    case AudioOptions:
     case Spinning:
     case SellConfirm:
     case SaveManager:
@@ -640,6 +642,7 @@ public:
       row("Save Expedition", 5, !game.combat());
       row("Save & Main Menu", 6, !game.combat());
       row("Refresh Display", 7);
+      row("Audio Settings", 10);
       break;
     case Casters:
       for (int i = 0; i < 4; i++) {
@@ -752,6 +755,14 @@ public:
       row("Remove weapon", 5, !game.combat() && g.party[focus].weapon != NoGear);
       row("Remove armor", 6, !game.combat() && g.party[focus].armor != NoGear);
       break;
+    case AudioOptions:
+      snprintf(b,sizeof(b),"Master volume: %u%%",unsigned(audioPrefs.master));row(b,0);
+      snprintf(b,sizeof(b),"Music: %u%%",unsigned(audioPrefs.music));row(b,1);
+      snprintf(b,sizeof(b),"Effects: %u%%",unsigned(audioPrefs.effects));row(b,2);
+      snprintf(b,sizeof(b),"Ambience: %u%%",unsigned(audioPrefs.ambience));row(b,3);
+      snprintf(b,sizeof(b),"Interface sounds: %s",audioPrefs.interfaceSounds?"ON":"OFF");row(b,4);
+      row("Restore defaults",5);row("Done",6);
+      break;
     case StorageMenu:
       row("Storage status", 0);
       row("Retry mount / restore", 1);
@@ -760,6 +771,7 @@ public:
       row("Refresh display", 7);
       row("Retry SD mount", 8);
       row("System Status", 9);
+      row("Audio Settings", 10);
       row("Main Menu", 4);
       break;
     case SaveManager:
@@ -1107,7 +1119,7 @@ public:
       auto c = game.chestData[i].at;
       e.removed[c.l][c.y][c.x] = game.g.chest[i] & 8;
     }
-    if (!game.alive() && !game.g.town && view != Dead && view != Title && view != ShutdownConfirm && view != Farewell && view != Expeditions &&
+    if (!game.alive() && !game.g.town && view != Dead && view != Title && view != ShutdownConfirm && view != Farewell && view != AudioOptions && view != Expeditions &&
         view != ImportConfirm && view != StorageMenu && view != StorageConfirm && view != ResetConfirm &&
         view != Workshop && view != DraftEdit && view != DraftPlay && view != SeedEdit &&
         view != DraftBrush && view != CardMenu && view != DraftArchive && view != SaveManager &&
@@ -1167,6 +1179,7 @@ public:
     }
   }
   void back() {
+    if(view==AudioOptions){go(audioOrigin);return;}
     if(view==SellConfirm){go(Sell);selected=saleRow;return;}
     if(view==ShutdownConfirm){go(Title);return;}
     if (editingWeapon) {
@@ -1447,6 +1460,22 @@ public:
     }
   }
   void action(char c) {
+    if(view==AudioOptions){
+      build();
+      if(c=='b'){back();return;}
+      if(c=='w'||c=='s'){next(c=='w'?-1:1);return;}
+      int id=rows[selected].id;
+      if(c=='a'&&id==6){back();return;}
+      if(c=='a'&&id==5){audioPrefs=AudioPrefs{};return;}
+      if(c=='l'||c=='r'||c=='a'){
+        if(id==4){audioPrefs.interfaceSounds=!audioPrefs.interfaceSounds;return;}
+        if(id<4){
+          uint8_t* v=id==0?&audioPrefs.master:id==1?&audioPrefs.music:id==2?&audioPrefs.effects:&audioPrefs.ambience;
+          *v=uint8_t(std::max(0,std::min(100,int(*v)+(c=='l'?-5:5))));
+        }
+      }
+      return;
+    }
     if ((c == 'j' || c == 'u') && gameplay()) {
       toggle(c == 'j' ? 1 : 2);
       return;
@@ -1756,6 +1785,7 @@ public:
       }
       break;
     case Town:
+      {switch(id){case 0:sound(SoundEvent::Keep);break;case 1:sound(SoundEvent::Inn);break;case 2:sound(SoundEvent::Temple);break;case 3:sound(SoundEvent::Shop);break;case 4:sound(SoundEvent::Lodgings);break;case 6:sound(SoundEvent::Gate);break;case 8:sound(SoundEvent::Guild);break;default:break;}}
       if (id == 0) {
         g.town = 0;
         go(Explore);
@@ -1971,6 +2001,7 @@ public:
         requestSave = true;
       else if (id == 6)
         titleRequest = true;
+      else if(id==10){audioOrigin=Journal;go(AudioOptions);}
       else
         requestFull = true;
       break;
@@ -2057,6 +2088,7 @@ public:
           game.say("Find the lever.");
         else {
           e.reveal({e.s.l, x, y});
+          sound(tile=='?'?SoundEvent::Secret:tile=='r'?SoundEvent::Dig:SoundEvent::Door);
           game.say("The passage opens.");
           e.observe();
         }
@@ -2076,6 +2108,7 @@ public:
             e.s.x = l.to.x;
             e.s.y = l.to.y;
             e.s.facing = l.facing;
+            sound(SoundEvent::Stairs);
             e.observe();
             game.afterMove(old);
             break;
@@ -2126,6 +2159,7 @@ public:
             game.say("The lever has already been switched.");
           else {
             e.reveal(f.target);
+            sound(SoundEvent::Lever);
             e.observe();
             game.say("The iron gate opens.");
           }
@@ -2186,6 +2220,7 @@ public:
             if (t == '#' && x > 0 && x < W - 1 && y > 0 && y < H - 1) {
               e.reveal({e.s.l, x, y});
               game.chargeBy(id, -1);
+              sound(SoundEvent::Dig);
               game.say("The barrier crumbles.");
               go(Explore);
             } else
@@ -2288,6 +2323,7 @@ public:
         storageRequest = 10;
       else if (id == 9)
         go(MemoryStatus);
+      else if(id==10){audioOrigin=StorageMenu;go(AudioOptions);}
       else
         back();
       break;

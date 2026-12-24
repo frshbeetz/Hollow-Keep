@@ -1,0 +1,91 @@
+=== game ===
+Campaign rules, UI interaction, obsolete-save rejection, checksum and party recruitment passed. Save bytes: 18430
+=== refresh ===
+Refresh policy, four-way grid navigation, disabled-cell skipping, selection windows, journal and town controls passed.
+=== menu ===
+Title routes, journal, nested town menus, independent saves, draft storage, confirmed selective reset passed
+=== controls ===
+Storage confirmation and basic controller routes passed
+=== workshop ===
+Workshop generation, edits, validation, test walk and save passed
+=== ui ===
+Company context, Codex paging and encounter panel navigation passed
+=== endless ===
+1000 deterministic generated floors, reachable encounters/fixtures, elevators and save codec passed
+=== items ===
+Independent copy identity, charge, identification, pawn buyback, equip/unequip, curse purification, menu rows and save checks passed
+=== draftbook ===
+Two-floor workshop, tile brush, SD reload, sandbox ascent and descent passed
+=== rules ===
+Prayer, Ward, Protection, Restore, formation, treasure XP, humanoid restriction, boss resistance and endless XP curve passed
+=== playtest020 ===
+0.2.0 bare equipment, momentary plates and item persistence, vending, gambling, mana and spell labels, Codex descriptions and draft brushes passed
+=== regressions021 ===
+Equipped rows, persisted lever state, plate-gate save, surface/temple checkpoints, independent victorious imports and cancellation passed
+=== physical ===
+Physical controller mapping (65536 masks), debounce, held/chord suppression, wraparound, register configuration, optional detection, busy queue without Bluetooth, no busy dungeon actions, fault recovery and queue isolation passed.
+=== battery ===
+Optional fuel gauge: detection, conversion, retry, absent/invalid data, clamp, icon visibility and four map directions passed.
+=== storage024 ===
+Campaign export, independent SD mutation, scan isolation, failed save and title retention passed.
+=== archive024 ===
+Endless missing/corrupt archive refusal, interrupted export, verified copy, revisit persistence and isolation passed.
+=== playtest024 ===
+Playtest guards: invalid legacy records preserved, reset locked, confirmed unmounted initialization, unmounted play refused, SD mount/retry passed.
+=== legacy024 ===
+Actual v0.2.3-generated synthetic campaign victory and two-depth Endless fixtures loaded internally and copied to SD; chest persistence and original isolation passed.
+=== manager024 ===
+Save Manager menu/order, legacy preservation, names, stable copy/move IDs and failed rename, bidirectional campaign/Endless copies, independent progress, interrupted copy, confirmed move/delete passed.
+=== interface025 ===
+Interface 0.2.5: direct manager/system routing, tile navigation across pages, keyboard selection, case, space, backspace, 32-character name, p3 name compatibility, cancellation, 18 saves, sparse discovery, previous/next page, and Done persistence passed.
+=== guild025 ===
+Guild recruitment, 3d6 stats, roster capacity, town restriction, rename, swap, gear ownership, dismissal, save/reload and isolated SD copy passed
+=== templates025 ===
+Named dungeon snapshots, shared keyboard, title/author, exact level-one preview, legacy SD discovery, ten archives, bounded paging, load/delete/cancel and failed-write preservation passed
+=== creation025 ===
+Independent new campaign/Endless creation, reserve roster on Endless copy, legacy move cancellation/failure/success and identity retention, failed creation isolation passed
+=== release025 ===
+Release 025: 512 KiB aligned partition, single application slot and Arduino boot metadata, direct town menus, SD campaign/Endless reload after simulated flash wipe, confirmed initialization isolation, SD-only working draft and archives, absent-card rejection passed
+=== memory0251 ===
+Memory ownership, idempotent init, simulated allocation failure, release accounting, 12 save/load cycles and diagnostics navigation passed; host workspace bytes=684716
+=== town026 ===
+Eight-location reachability (including no living party), vector bounds, label exclusion, one inverted label fill, outline-only map art, 25 free rumor selections, free inn entry/cancel, confirmed rest, insufficient gold, contextual temple greeting, Lodgings and Gate routes, save/reload passed
+=== adventurers027 ===
+32 distinct bounded outline portraits; default Elara; creation/cancel/edit; active/reserve swap; HP/MP/XP bars and text on every tab; copy/persistence; real 0262 roster fixture; invalid portrait rejection passed. Save bytes 18174
+=== resume027 ===
+SD-only legacy ambiguity and mode filter; local NVS logical clock across restart/media; named Continue; Flash/SD ordering; copy/rename ties; failed save/clock; independent victorious SD import with roster/equipment/portrait; removed media safety passed
+=== migration028 ===
+027 campaign and two-depth archives migrated on both media. Verified 16 reserves, portraits, charges, pawn, plates, recency, truncated writes, duplicate rejection and independent named weapon import.
+=== ritual028 ===
+Stable offers, repeat blessings, 14 effects, bounded strikes, boss credit, curse release, Shrine, pressure plate, merchant, reserve, copy isolation and allocation failure passed with 404 distinct instances.
+=== content028 ===
+source 0 depth 1 / 20000 rolls 10040 5999 2957 1004
+source 0 depth 40 / 20000 rolls 10074 5993 2986 947
+source 1 depth 1 / 20000 rolls 7909 6970 4121 1000
+source 1 depth 40 / 20000 rolls 7897 7123 4020 960
+source 2 depth 1 / 20000 rolls 7024 6989 4569 1418
+source 2 depth 40 / 20000 rolls 6990 7032 4590 1388
+source 3 depth 1 / 20000 rolls 5108 6948 5920 2024
+source 3 depth 40 / 20000 rolls 4884 7138 6000 1978
+source 4 depth 1 / 20000 rolls 0 5051 9927 5022
+source 4 depth 40 / 20000 rolls 0 4956 10040 5004
+78 distinct bounded new illustrations. 180 items sampled, 30 species, 36 feature types plus four depleted variants, 6 environments, masks, ranks, stats, interactions and vending passed. Wandering drops 310/5000.
+=== alchemy028 ===
+16 draughts, shuffled appearances, persistence, shop, Identify, all drink effects, four thrown effects, immunity, hit and miss resource costs passed.
+=== interface028 ===
+128 queued Greyhaven paths (88 moves), dirty bounds, displayed destinations, journal, spells, nested cancellation, altar naming, unknown filter, self/ally and Workshop brushes passed.
+=== qol0281 ===
+v0.2.8 Flash and SD, tied picker, Basilisk Bow, independent chests, archived and current discoveries passed.
+182 distinct obtainable item plates, 31 illustrated guides and 43 narrative entries passed.
+Full pack, edge and button paging, cancellation, inspection, torch, four priority potions, appearance order and live combat labels passed.
+Mushroom capacity, harvest, cancellation, identification, target, revisit, elevator and door passed.
+=== refinements0282 ===
+Revised 1000 floors: 213 altars, 280 bookshelves, 461 dark floors, 18 inscriptions; old/new fixture totals 14195/10290
+Real 0281 records, legacy depth revisits, revised depth persistence and managed copy passed.
+Sale confirmation/cancel/identity, mana targeting, shrine, spell feedback, four art states and slot reveal passed.
+Shutdown cancel, failed-save guard, successful farewell and input lock passed.
+=== potions0283 ===
+Unmodified 0282 records: campaign identity, full potions, floor archives and revised depth boundary preserved.
+Quarter inventory, exact selection/cancel, cure, capacity, save/load, ranged and melee expenditure and thrown flask passed.
+Fountain stable liquid, two-stage cancellation, capacity, bottling, identification and saved depletion passed.
+Native 400x224 bitmap rendered inside panel, safe-off text and System Status heading passed.

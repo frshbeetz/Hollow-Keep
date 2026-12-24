@@ -38,3 +38,5 @@ Open eight-location map, Lodgings and Town Gate submenus, outline-only map art a
 
 ## v0.2.7 — Adventurers & Expeditions
 Restored inverted town label; neutral NPC eyes; 32 selectable vector portraits, persistent character portrait IDs, default Elara, Party ledger tabs with continuous bars/values; device-local NVS recency clock, named cross-media Continue with ambiguity picker, independent victorious-party import from Flash/SD. Expanded gameplay codec by 96 bytes while retaining previous formats. All 28 host suites passed, including actual 0262-generated synthetic roster and Endless fixtures. Target and physical tests pending. No partition or hardware changes.
+
+0.2.9 - The Dungeon Has A Voice: audio engine integration, NVS audio preferences, event-driven cues and intermittent music/ambience; 38 host suites and 10 ASan/UBSan suites passed. No save schema or partition changes. Physical compile and acceptance pending.

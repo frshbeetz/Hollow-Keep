@@ -1,0 +1,1 @@
+PASS target audio-owner code against I2S/FreeRTOS/NVS mocks: preference record validation, setup failures, GPIO, queue control, render/write failure and teardown

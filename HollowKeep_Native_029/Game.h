@@ -1,4 +1,5 @@
 #pragma once
+#include "AudioEvents.h"
 #include "Engine.h"
 #include "GameContent.h"
 #include "DungeonDraft.h"
@@ -586,7 +587,7 @@ public:
     int r = roll(20);
     return r == 20 || (r != 1 && r + bonus >= ac);
   }
-  void hurt(Member &p, int n) { p.hp = n >= int(p.hp) ? 0 : p.hp - n; }
+  void hurt(Member &p, int n) { bool living=p.hp!=0; p.hp = n >= int(p.hp) ? 0 : p.hp - n; if(living&&!p.hp)sound(SoundEvent::Death); }
   void heal(Member &p, int n) {
     if (p.hp)
       p.hp = std::min(p.maxhp, p.hp + n);
@@ -640,6 +641,7 @@ public:
       else {
         int dmg = save(g.party[t], 3) ? 4 : 8;
         hurt(g.party[t], dmg);
+        sound(SoundEvent::Trap);
         say("Disarm failed! %s takes %d damage.", g.party[t].name, dmg);
       }
     } else if (a == 2 || a == 3) {
@@ -680,6 +682,7 @@ public:
         return false;
       }
       if (state & 2) {
+        sound(SoundEvent::Trap);
         for (auto &p : g.party)
           if (p.hp) {
             hurt(p, save(p, 3) ? 4 : 8);
@@ -692,6 +695,7 @@ public:
       int torches = e.s.torches;
       auto &c = chestData[i];
       state = 8;
+      sound(SoundEvent::Chest);
       g.treasure += c.gold;
       for (int j = 0; j < c.n; j++)
         add(c.ids[j], c.counts[j]);
@@ -790,6 +794,8 @@ public:
     enemyFirst = b > a;
     actor = 0;
     say("%s approaches. Surprise %d-%d.", monsterNames[foes[0].id], a, b);
+    bool major=false;for(int i=0;i<nfoes;++i)major|=boss(foes[i].id);
+    sound(major?SoundEvent::GreaterEncounter:SoundEvent::Encounter);
     if (enemyFirst)
       enemyTurn();
     while (actor < 4 && !g.party[actor].hp)
@@ -807,6 +813,7 @@ public:
           pit = true;
     if (pit) {
       discover("Pit");
+      sound(SoundEvent::Trap);
       for (auto &p : g.party)
         if (p.hp)
           hurt(p, save(p, 3) ? 2 : 6);
@@ -831,6 +838,7 @@ public:
     return false;
   }
   void enemyTurn() {
+    bool audibleHit=false;
     for (int i = 0; i < nfoes; i++) {
       auto &f = foes[i];
       if (f.hp <= 0)
@@ -904,6 +912,7 @@ public:
       if (parry[k])
         dmg = std::max(1, dmg / 2);
       hurt(p, dmg);
+      audibleHit=true;
       if (f.id == 19 || f.id == 22 || f.id == 28)
         f.hp = std::min(f.maxhp, f.hp + dmg / 2);
       append(" %s takes %d.", p.name, dmg);
@@ -929,10 +938,11 @@ public:
           append(" Blinded.");
         } else if (cond == 4 && !p.curse) {
           p.curse = 1;
-          append(" Cursed.");
+          append(" Cursed.");sound(SoundEvent::Curse);
         }
       }
     }
+    if(audibleHit)sound(SoundEvent::Hurt);
     memset(parry, 0, sizeof(parry));
   }
   bool victory() {
@@ -965,6 +975,8 @@ public:
       if (p.hp)
         p.xp += xp;
     nfoes = 0;
+    sound(guardian?SoundEvent::Level:SoundEvent::Victory);
+    if(reward>=0)sound(SoundEvent::Treasure);
     say(!e.depth && g.won && enc >= 0 && eq(encounterData[enc].at, {3, 22, 15})
             ? "The final guardian falls. The Hollow falls silent."
             : "Victory! %d gold, %d XP each.",
@@ -1022,6 +1034,7 @@ public:
     if (again)
       dmg += strike(p, f);
     say("%s %s for %d damage.", p.name, again ? "strikes twice" : dmg ? "hits" : "misses", dmg);
+    sound(p.weapon!=NoGear&&items[p.weapon].reach==2?SoundEvent::Ranged:dmg?SoundEvent::Hit:SoundEvent::Miss);
     if(coated && prior!=coated->coatUses) append(" Coating: %u left.",unsigned(coated->coatUses));
     finish();
     return true;
@@ -1130,6 +1143,7 @@ public:
         take(scroll);
     } else
       p.mp -= spells[s].level;
+    sound(!strcmp(spells[s].school,"Divine")?SoundEvent::Divine:(s==0||s==1||s==2||s==13||s==16)?SoundEvent::Elemental:SoundEvent::Arcane);
     int b = mod(ability(p, !strcmp(spells[s].school, "Divine") ? 2 : 1));
     auto resist = [&](const Foe &f) { return savesAgainst(f, b); };
     auto damage = [&](Foe &f, int n) {
@@ -1445,7 +1459,7 @@ public:
         p.hp = p.maxhp;
         p.mp = p.maxmp;
       }
-    say("The party rests. %d levels gained.", lv);
+    say("The party rests. %d levels gained.", lv);sound(lv?SoundEvent::Level:SoundEvent::Rest);
   }
   void temple(int who) {
     auto &p = g.party[who];
@@ -1485,7 +1499,7 @@ public:
       releaseCopy(p, 4, true);
       p.neck = 0;
     }
-    say("The temple restores %s.", p.name);
+    say("The temple restores %s.", p.name);sound(SoundEvent::Divine);
   }
   bool standard(int id) const { return id >= 0 && id < ItemCount && items[id].stock; }
   bool buy(int id, bool retail = false) {
@@ -1669,7 +1683,7 @@ public:
     if(!add(potion)){say("Pack full. The fountain remains untouched.");return false;}
     take(flask); g.used[id]=g.lore[id]=1; discover("Fountain");
     char label[62];displayLabel(potion,label,sizeof(label));
-    say("Bottled %s.",label);return true;
+    say("Bottled %s.",label);sound(SoundEvent::Fountain);return true;
   }
   void fixture(int id, int target = -1) {
     if (id < 0 || id >= e.featureCount)
@@ -1708,7 +1722,7 @@ public:
       if(!fountainReady(id) || target<0 || target>=4 || !g.party[target].hp){say("Choose a living companion at the fountain.");return;}
       int potion=fountainPotion(id);
       applyDraught(potion,g.party[target],4);g.used[id]=1;
-      say("%s drinks %s.",g.party[target].name,items[potion].name);return;
+      say("%s drinks %s.",g.party[target].name,items[potion].name);sound(SoundEvent::Fountain);return;
     }
     if (!strcmp(k, "Alcove") || !strcmp(k, "Shrine") || f.text[0] == '{') {
       if (f.text[0] == '{')
@@ -1752,7 +1766,7 @@ public:
             heal(p, 4);
             p.poison = p.paralyzed = p.blind = 0;
           }
-        say("The shrine heals wounds and lifts poison, paralysis and blindness.");
+        say("The shrine heals wounds and lifts poison, paralysis and blindness.");sound(SoundEvent::Divine);
       } else {
         int found = 0;
         for (int i = 0; i < ItemCount; i++)
@@ -1772,8 +1786,8 @@ public:
           g.treasure += atoi(strchr(gold, ':') + 1);
           found++;
         }
-        if (found)
-          lootSummary(before, torches, priorGold);
+        if (found){
+          lootSummary(before, torches, priorGold);sound(SoundEvent::Chest);}
         else
           say("Your search turns up nothing.");
       }
@@ -1834,7 +1848,7 @@ public:
         heal(p, std::max(1u, p.maxhp / 10));
         p.mp = std::min(p.maxmp, p.mp + 1);
       }
-    say("The party rests.");
+    say("The party rests.");sound(SoundEvent::Rest);
   }
 };
 } // namespace hk

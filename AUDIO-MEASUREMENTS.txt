@@ -1,0 +1,22 @@
+shop: 1.50s, peak 26213, RMS 888, last 100ms RMS 46, ADPCM 12408 B, SNR 15.60 dB, max error 13613
+inn: 2.40s, peak 26213, RMS 1489, last 100ms RMS 4, ADPCM 19800 B, SNR 16.21 dB, max error 6882
+temple: 3.60s, peak 26213, RMS 4887, last 100ms RMS 1893, ADPCM 29700 B, SNR 33.35 dB, max error 1800
+guild: 2.00s, peak 26213, RMS 715, last 100ms RMS 1, ADPCM 16500 B, SNR 14.10 dB, max error 14185
+hearth: 3.00s, peak 26213, RMS 631, last 100ms RMS 240, ADPCM 24816 B, SNR 16.04 dB, max error 6207
+encounter: 2.00s, peak 26213, RMS 4765, last 100ms RMS 42, ADPCM 16500 B, SNR 37.82 dB, max error 3104
+lever: 1.50s, peak 26213, RMS 1797, last 100ms RMS 3, ADPCM 12408 B, SNR 18.44 dB, max error 10495
+stairs: 2.50s, peak 26213, RMS 1971, last 100ms RMS 246, ADPCM 20724 B, SNR 25.05 dB, max error 9249
+elevator: 1.70s, peak 26213, RMS 2476, last 100ms RMS 153, ADPCM 14124 B, SNR 28.78 dB, max error 3036
+slot: 1.70s, peak 26213, RMS 1878, last 100ms RMS 27, ADPCM 14124 B, SNR 14.38 dB, max error 8539
+chest: 1.60s, peak 26213, RMS 1437, last 100ms RMS 291, ADPCM 13200 B, SNR 24.07 dB, max error 5881
+trap: 1.40s, peak 26213, RMS 1388, last 100ms RMS 8, ADPCM 11616 B, SNR 18.50 dB, max error 6487
+victory: 2.70s, peak 26213, RMS 3952, last 100ms RMS 58, ADPCM 22308 B, SNR 34.84 dB, max error 1961
+dungeon: 23.00s, peak 26213, RMS 841, last 100ms RMS 483, ADPCM 189816 B, SNR 29.72 dB, max error 2119
+townmusic: 42.00s, peak 26213, RMS 2776, last 100ms RMS 0, ADPCM 346500 B, SNR 36.48 dB, max error 2204
+arrow: 1.20s, peak 26213, RMS 1240, last 100ms RMS 1, ADPCM 9900 B, SNR 17.09 dB, max error 11622
+miss: 1.50s, peak 26213, RMS 1984, last 100ms RMS 1, ADPCM 12408 B, SNR 15.36 dB, max error 9162
+fountain: 2.60s, peak 26213, RMS 1212, last 100ms RMS 3, ADPCM 21516 B, SNR 17.70 dB, max error 8058
+stone: 2.40s, peak 26213, RMS 3779, last 100ms RMS 1, ADPCM 19800 B, SNR 33.42 dB, max error 7311
+potion: 1.30s, peak 26213, RMS 1095, last 100ms RMS 1, ADPCM 10824 B, SNR 16.32 dB, max error 5783
+crystal: 1.40s, peak 26213, RMS 1104, last 100ms RMS 147, ADPCM 11616 B, SNR 12.43 dB, max error 21167
+New: 103.0s / 850608 B. Total: 1241196 bytes / 1572864 budget.
