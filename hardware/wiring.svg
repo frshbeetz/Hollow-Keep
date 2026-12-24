@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="1040" viewBox="0 0 1280 1040" role="img" aria-labelledby="title desc">
+<title id="title">Hollow Keep handheld wiring diagram v0.2.9</title>
+<desc id="desc">Logical wiring: CrowPanel GPIO17 and 18 shared I2C to MCP23017 and MAX17048 with 3.3V and ground. CrowPanel GPIO15, 16, 21 and ground to MAX98357A. Ten buttons to expander and ground. Speaker across amplifier outputs. Battery connects via MAX17048 parallel battery sockets to CrowPanel BAT. Inline switch on battery-side BAT+; amplifier VIN connected to CrowPanel 3.3 V.</desc>
+<defs>
+ <style>text{font-family:Arial,Helvetica,sans-serif;fill:#1d2939} .head{font-size:32px;font-weight:700}.section{font-size:20px;font-weight:700}.sub{font-size:15px;fill:#475467}.label{font-size:17px;font-weight:600}.pin{font-size:16px}.small{font-size:14px;fill:#475467}.wire{stroke-width:3;fill:none;stroke-linecap:round;stroke-linejoin:round}.i2c{stroke:#067647}.i2s{stroke:#175cd3}.power{stroke:#b54708}.gnd{stroke:#344054}.dashed{stroke-dasharray:8 6}.box{fill:#fff;stroke:#98a2b3;stroke-width:1.6}.panel{fill:#f8fafc;stroke:#d0d5dd;stroke-width:1.4}</style>
+</defs>
+<rect width="1280" height="1040" fill="#fff"/>
+<text x="34" y="45" class="head">HOLLOW KEEP · HANDHELD WIRING</text>
+<text x="36" y="70" class="sub">v0.2.9 reference • GPIO names, not physical header positions • logical connections, not cable colors</text>
+<rect x="34" y="90" width="1212" height="600" rx="12" class="panel"/>
+<rect x="54" y="110" width="286" height="554" rx="9" class="box"/>
+<rect x="54" y="110" width="286" height="69" rx="9" fill="#e4e7ec"/>
+<text x="73" y="139" class="section">Elecrow CrowPanel</text><text x="73" y="162" class="small">4.2″ ESP32-S3 V1.2 · 400 × 300</text>
+<rect x="78" y="191" width="234" height="86" rx="5" fill="#f2f4f7" stroke="#d0d5dd"/>
+<text x="94" y="220" class="label">Integrated hardware</text><text x="94" y="242" class="small">E-paper, USB-C, BAT charger,</text><text x="94" y="261" class="small">microSD, flash and PSRAM</text>
+<text x="78" y="303" class="label">Expansion header</text>
+<text x="78" y="324" class="small">Ribbon cable → protoboard</text>
+<!-- I2C four-wire bundle -->
+<text x="324" y="353" text-anchor="end" class="pin">IO17 · SDA</text><text x="324" y="378" text-anchor="end" class="pin">IO18 · SCL</text>
+<text x="324" y="403" text-anchor="end" class="pin">3V3</text><text x="324" y="428" text-anchor="end" class="pin">GND</text>
+<path d="M340 348 H420 V174 H540" class="wire i2c"/><path d="M340 373 H436 V199 H540" class="wire i2c"/>
+<path d="M340 398 H452 V224 H540" class="wire power"/><path d="M340 423 H468 V249 H540" class="wire gnd"/>
+<rect x="540" y="116" width="310" height="180" rx="8" class="box"/>
+<text x="557" y="143" class="section">MCP23017</text><text x="557" y="161" class="small">GPIO expander • I²C 0x20</text>
+<text x="553" y="180" class="pin">SDA</text><text x="553" y="205" class="pin">SCL</text><text x="553" y="230" class="pin">VIN</text><text x="553" y="255" class="pin">GND</text>
+<text x="832" y="187" text-anchor="end" class="label">10 inputs</text><text x="832" y="208" text-anchor="end" class="small">A0–A6, B0–B2</text>
+<path d="M850 201 H900" class="wire gnd"/>
+<rect x="900" y="116" width="322" height="365" rx="8" class="box"/>
+<text x="918" y="144" class="section">10 momentary buttons</text>
+<text x="918" y="165" class="small">Normally open · active LOW</text>
+<g font-size="16">
+ <text x="920" y="194">A0</text><text x="975" y="194">Up</text>
+ <text x="920" y="218">A1</text><text x="975" y="218">Down</text>
+ <text x="920" y="242">A2</text><text x="975" y="242">Left</text>
+ <text x="920" y="266">A3</text><text x="975" y="266">Right</text>
+ <text x="920" y="290">A4</text><text x="975" y="290">A / Confirm</text>
+ <text x="920" y="314">A5</text><text x="975" y="314">B / Back</text>
+ <text x="920" y="338">A6</text><text x="975" y="338">X / Search</text>
+ <text x="920" y="362">B0</text><text x="975" y="362">Start</text>
+ <text x="920" y="386">B1</text><text x="975" y="386">Select</text>
+ <text x="920" y="410">B2</text><text x="975" y="410">Y / Map</text>
+</g>
+<path d="M1148 190 H1167 M1177 185 L1191 190 H1203 M1148 214 H1167 M1177 209 L1191 214 H1203 M1148 238 H1167 M1177 233 L1191 238 H1203 M1148 262 H1167 M1177 257 L1191 262 H1203 M1148 286 H1167 M1177 281 L1191 286 H1203 M1148 310 H1167 M1177 305 L1191 310 H1203 M1148 334 H1167 M1177 329 L1191 334 H1203 M1148 358 H1167 M1177 353 L1191 358 H1203 M1148 382 H1167 M1177 377 L1191 382 H1203 M1148 406 H1167 M1177 401 L1191 406 H1203 M1203 190 V429" class="wire gnd" stroke-width="1.8"/>
+<text x="1203" y="447" text-anchor="end" class="small">Common GND</text><text x="918" y="464" class="small">A7 / B7 disconnected; B3–B6 unused</text>
+<!-- STEMMA connection -->
+<path d="M620 296 V358" class="wire i2c" stroke-width="7"/>
+<text x="643" y="319" class="label">STEMMA QT / Qwiic</text><text x="643" y="338" class="small">SDA · SCL · 3V3 · GND</text>
+<rect x="540" y="358" width="310" height="123" rx="8" class="box"/>
+<text x="557" y="386" class="section">MAX17048 fuel gauge</text><text x="557" y="407" class="small">I²C 0x36 • cell voltage + charge estimate</text><text x="557" y="433" class="pin">QT connector: shared 3.3 V logic</text><text x="557" y="456" class="pin">Battery terminals: actual 1S cell</text>
+<!-- I2S -->
+<text x="324" y="515" text-anchor="end" class="pin">IO15 · BCLK</text><text x="324" y="540" text-anchor="end" class="pin">IO16 · WS</text><text x="324" y="565" text-anchor="end" class="pin">IO21 · DATA</text><text x="324" y="590" text-anchor="end" class="pin">GND</text>
+<path d="M340 510 H540 M340 535 H540 M340 560 H540" class="wire i2s"/><path d="M340 585 H540" class="wire gnd"/>
+<rect x="540" y="490" width="310" height="174" rx="8" class="box"/>
+<text x="558" y="517" class="pin">BCLK</text><text x="558" y="542" class="pin">LRC / WS</text><text x="558" y="567" class="pin">DIN</text><text x="558" y="592" class="pin">GND</text>
+<text x="835" y="518" text-anchor="end" class="section">MAX98357A</text><text x="835" y="539" text-anchor="end" class="small">I²S mono amp</text>
+<text x="558" y="622" class="pin">VIN</text><text x="558" y="645" class="small">GAIN and SD: not connected</text>
+<text x="324" y="622" text-anchor="end" class="pin">3V3 · amp VIN</text><path d="M340 617 H540" class="wire power"/><text x="440" y="638" text-anchor="middle" class="small">Verify current margin</text>
+<path d="M850 562 H921 M850 590 H921" class="wire gnd"/><text x="857" y="553" class="small">SPK+</text><text x="857" y="611" class="small">SPK−</text>
+<rect x="921" y="503" width="301" height="161" rx="8" class="box"/>
+<text x="941" y="530" class="section">Mono speaker</text>
+<path d="M921 562 H958 V552 H974 V597 H958 V590 H921 M974 552 L1005 536 V613 L974 597" fill="#f2f4f7" stroke="#344054" stroke-width="2.5"/>
+<path d="M1020 553 Q1044 575 1020 597 M1030 541 Q1065 575 1030 609" fill="none" stroke="#344054" stroke-width="2"/>
+<text x="1072" y="560" class="label">8 Ω · 1 W</text><text x="1072" y="581" class="small">Adafruit 4227</text><text x="941" y="640" class="label" fill="#b54708">Neither lead to GND</text>
+<!-- power panel -->
+<rect x="34" y="707" width="1212" height="270" rx="12" class="panel"/>
+<text x="56" y="739" class="section">Power subsystem · functional connections only</text>
+<text x="56" y="762" class="small">Battery → inline BAT+ switch → MAX17048 battery sockets → CrowPanel BAT adapter. Confirm polarity before connecting.</text>
+<rect x="58" y="790" width="250" height="114" rx="8" class="box"/>
+<text x="74" y="817" class="label">Protected 1S battery</text><text x="74" y="842" class="small">3.7 V · 2500 mAh · #328</text><text x="74" y="869" class="pin">BAT+</text><text x="74" y="891" class="pin">BAT−</text>
+<rect x="515" y="790" width="280" height="114" rx="8" class="box"/>
+<text x="531" y="817" class="label">MAX17048 BAT sockets</text><text x="531" y="839" class="small">Parallel pass-through · cell sensing</text>
+<path d="M515 860 H795" class="wire power"/><path d="M515 884 H795" class="wire gnd"/>
+<rect x="980" y="790" width="242" height="114" rx="8" class="box"/>
+<text x="996" y="817" class="label">CrowPanel BAT port</text><text x="996" y="842" class="small">Integrated USB-C charger</text><text x="996" y="869" class="pin">BAT+</text><text x="996" y="891" class="pin">BAT−</text>
+<path d="M308 860 H389 M429 860 H515" class="wire power"/><circle cx="389" cy="860" r="4" fill="#b54708"/><circle cx="429" cy="860" r="4" fill="#b54708"/><path d="M389 860 L424 845" class="wire power"/><text x="409" y="824" text-anchor="middle" class="small">BAT+ switch</text><path d="M308 884 H515" class="wire gnd"/>
+<path d="M795 860 H980" class="wire power"/><path d="M795 884 H980" class="wire gnd"/>
+<text x="887" y="826" text-anchor="middle" class="small">BAT adapter</text><text x="887" y="845" text-anchor="middle" class="small">Verify polarity</text>
+<text x="58" y="931" class="small">Switch is on BAT+ before the MAX17048; opening it disconnects the battery from the CrowPanel charger.</text>
+<text x="58" y="952" class="small">Gauge monitors the cell; it does not charge it. Amplifier is supplied from CrowPanel 3V3: verify regulator current margin.</text>
+<!-- legend -->
+<path d="M48 1007 H77" class="wire i2c"/><text x="85" y="1012" class="small">I²C</text>
+<path d="M142 1007 H171" class="wire i2s"/><text x="179" y="1012" class="small">I²S</text>
+<path d="M235 1007 H264" class="wire power"/><text x="272" y="1012" class="small">Power</text>
+<path d="M347 1007 H376" class="wire gnd"/><text x="384" y="1012" class="small">Ground / signal return</text>
+<text x="1230" y="1012" text-anchor="end" class="small">Disconnect USB + battery before wiring • not a PCB schematic</text>
+</svg>
